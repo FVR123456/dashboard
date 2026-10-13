@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --chart-1: #10069F;
+  --chart-2: #3EB7DE;
+  --chart-3: #0284C7;
+  --chart-4: #10B981;
+  --chart-5: #F59E0B;
+  --chart-line-primary: #10069F;
+  --chart-line-secondary: #3EB7DE;
+  --chart-background: #ffffff;
+  --chart-foreground: #0f172a;
+  --chart-foreground-muted: #475569;
+  --chart-grid: #e2e8f0;
+  --chart-crosshair: #10069F;
+  --chart-tooltip-background: rgba(255, 255, 255, 0.96);
+  --chart-tooltip-foreground: #0f172a;
+  --chart-tooltip-muted: #64748b;
+  --chart-tooltip-border: rgba(15, 23, 42, 0.10);
+  --chart-marker-background: #ffffff;
+  --chart-marker-border: #cbd5e1;
+  --chart-marker-foreground: #1e293b;
+  --chart-label: #64748b;
+  --radius: 12px;
+}
+
+body {
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  background-color: #F8FAFC;
+  background-image: radial-gradient(ellipse 90% 45% at 50% -15%, rgba(16, 6, 159, 0.04), transparent 70%);
+  background-attachment: fixed;
+  color: #0F172A;
+  min-height: 100vh;
+}
+
+.dark,
+[data-mui-color-scheme="dark"],
+[data-theme="dark"] {
+  --chart-1: #38BDF8;
+  --chart-2: #60A5FA;
+  --chart-3: #38BDF8;
+  --chart-4: #34D399;
+  --chart-5: #FBBF24;
+  --chart-line-primary: #38BDF8;
+  --chart-line-secondary: #60A5FA;
+  --chart-background: #0A0E1A;
+  --chart-foreground: #F8FAFC;
+  --chart-foreground-muted: #94A3B8;
+  --chart-grid: #1E293B;
+  --chart-crosshair: #38BDF8;
+  --chart-tooltip-background: rgba(14, 21, 38, 0.94);
+  --chart-tooltip-foreground: #F8FAFC;
+  --chart-tooltip-muted: #94A3B8;
+  --chart-tooltip-border: rgba(255, 255, 255, 0.12);
+  --chart-marker-background: #0A0E1A;
+  --chart-marker-border: #334155;
+  --chart-marker-foreground: #F8FAFC;
+  --chart-label: #94A3B8;
+}
+
+.dark body,
+[data-theme="dark"] body {
+  background-color: #0A0E1A;
+  background-image: 
+    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(56, 189, 248, 0.07), transparent 75%),
+    radial-gradient(ellipse 50% 35% at 90% 15%, rgba(16, 6, 159, 0.12), transparent 70%);
+  background-attachment: fixed;
+  color: #F8FAFC;
+}
+
+/* Antigravity Glassmorphism Utilities */
+.glass-surface {
+  backdrop-filter: blur(20px) saturate(190%);
+  -webkit-backdrop-filter: blur(20px) saturate(190%);
+}
+
+/* Micro-animations & glowing states */
+@keyframes antigravityGlow {
+  0%, 100% {
+    box-shadow: 0 0 15px -3px rgba(56, 189, 248, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 25px 0px rgba(56, 189, 248, 0.45);
+  }
+}
+
+.glow-active {
+  animation: antigravityGlow 3s ease-in-out infinite;
+}
