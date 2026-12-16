@@ -1,19 +1,15 @@
 import { useEffect, useState } from 'react'
-import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
-import Dialog from '@mui/material/Dialog'
-import DialogContent from '@mui/material/DialogContent'
-import Divider from '@mui/material/Divider'
-import IconButton from '@mui/material/IconButton'
-import MenuItem from '@mui/material/MenuItem'
-import TextField from '@mui/material/TextField'
-import Tooltip from '@mui/material/Tooltip'
-import { Stack, Typography } from '@/components/ui'
-import CheckIcon from '@mui/icons-material/Check'
-import CloseIcon from '@mui/icons-material/Close'
-import ContentCopyIcon from '@mui/icons-material/ContentCopy'
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
-import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
+import { Textarea } from '@/components/ui/textarea'
+import { SimpleTooltip } from '@/components/ui/tooltip'
+import { Check, Copy, Trash2, Palette } from 'lucide-react'
 import { useAuth, useData } from '@/hooks'
 import { TRELLO_COVER_COLORS, useCardMeta } from '@/domain/cardMeta'
 import { PRIORITY_COLOR, STATUS_COLOR } from '@/theme'
@@ -73,48 +69,25 @@ export function CardQuickEdit({ task, open, onClose }: Props) {
   }
 
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      maxWidth="xs"
-      fullWidth
-      slotProps={{
-        paper: {
-          sx: {
-            borderRadius: 2.5,
-            overflow: 'hidden',
-            p: 0,
-          },
-        },
-      }}
-    >
-      {coverColor ? (
-        <Box
-          sx={{
-            height: 32,
-            bgcolor: coverColor,
-            width: '100%',
-          }}
-        />
-      ) : null}
+    <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) onClose() }}>
+      <DialogContent className="max-w-md p-0 overflow-hidden gap-0 border-border bg-card">
+        {coverColor ? (
+          <div
+            className="h-8 w-full"
+            style={{ backgroundColor: coverColor }}
+          />
+        ) : null}
 
-      <DialogContent sx={{ p: 2 }}>
-        <Stack spacing={2}>
-          <Stack direction="row" alignItems="center" justifyContent="space-between">
-            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+        <div className="p-4 flex flex-col gap-4">
+          <DialogHeader className="flex flex-row items-center justify-between space-y-0 text-left">
+            <DialogTitle className="text-sm font-semibold">
               Edición rápida
-            </Typography>
-            <IconButton size="small" onClick={onClose} aria-label="Cerrar">
-              <CloseIcon fontSize="small" />
-            </IconButton>
-          </Stack>
+            </DialogTitle>
+          </DialogHeader>
 
-          <TextField
+          <Textarea
             autoFocus
-            fullWidth
-            multiline
-            minRows={2}
-            maxRows={4}
+            rows={3}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => {
@@ -125,179 +98,144 @@ export function CardQuickEdit({ task, open, onClose }: Props) {
               if (e.key === 'Escape') onClose()
             }}
             placeholder="Título de la tarjeta..."
-            sx={{
-              '& .MuiOutlinedInput-root': {
-                fontSize: '0.9375rem',
-                lineHeight: 1.4,
-              },
-            }}
+            className="resize-none bg-background p-2.5"
           />
 
-          <Button variant="contained" onClick={handleSave} disabled={!title.trim()} fullWidth>
+          <Button onClick={handleSave} disabled={!title.trim()} className="w-full">
             Guardar
           </Button>
 
-          <Divider />
+          <Separator />
 
           {/* Estado / Columna */}
-          <Box>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75, fontWeight: 600 }}>
+          <div>
+            <span className="block text-xs font-semibold text-muted-foreground mb-1.5">
               Mover a lista
-            </Typography>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+            </span>
+            <div className="flex flex-wrap gap-1.5">
               {STATUSES.map((st) => {
                 const isCurrent = task.status === st
                 return (
-                  <Button
+                  <button
                     key={st}
-                    size="small"
-                    variant={isCurrent ? 'contained' : 'outlined'}
+                    type="button"
                     onClick={() => handleStatusChange(st)}
-                    sx={{
-                      fontSize: '0.75rem',
-                      py: 0.25,
-                      px: 1,
-                      minHeight: 28,
+                    style={{
                       borderColor: STATUS_COLOR[st],
+                      backgroundColor: isCurrent ? STATUS_COLOR[st] : 'transparent',
                       color: isCurrent ? '#fff' : STATUS_COLOR[st],
-                      bgcolor: isCurrent ? STATUS_COLOR[st] : 'transparent',
-                      '&:hover': {
-                        bgcolor: isCurrent ? STATUS_COLOR[st] : undefined,
-                      },
                     }}
+                    className="text-xs py-1 px-2.5 rounded-md border font-medium transition-colors hover:opacity-90"
                   >
                     {STATUS_LABEL[st]}
-                  </Button>
+                  </button>
                 )
               })}
-            </Box>
-          </Box>
+            </div>
+          </div>
 
           {/* Prioridad */}
-          <Box>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75, fontWeight: 600 }}>
+          <div>
+            <span className="block text-xs font-semibold text-muted-foreground mb-1.5">
               Prioridad
-            </Typography>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+            </span>
+            <div className="flex flex-wrap gap-1.5">
               {PRIORITIES.map((pr) => {
                 const isCurrent = task.priority === pr
                 return (
-                  <Button
+                  <button
                     key={pr}
-                    size="small"
-                    variant={isCurrent ? 'contained' : 'outlined'}
+                    type="button"
                     onClick={() => handlePriorityChange(pr)}
-                    sx={{
-                      fontSize: '0.75rem',
-                      py: 0.25,
-                      px: 1,
-                      minHeight: 28,
+                    style={{
                       borderColor: PRIORITY_COLOR[pr],
+                      backgroundColor: isCurrent ? PRIORITY_COLOR[pr] : 'transparent',
                       color: isCurrent ? '#fff' : PRIORITY_COLOR[pr],
-                      bgcolor: isCurrent ? PRIORITY_COLOR[pr] : 'transparent',
-                      '&:hover': {
-                        bgcolor: isCurrent ? PRIORITY_COLOR[pr] : undefined,
-                      },
                     }}
+                    className="text-xs py-1 px-2.5 rounded-md border font-medium transition-colors hover:opacity-90"
                   >
                     {PRIORITY_LABEL[pr]}
-                  </Button>
+                  </button>
                 )
               })}
-            </Box>
-          </Box>
+            </div>
+          </div>
 
           {/* Portada */}
-          <Box>
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 0.75 }}>
-              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-semibold text-muted-foreground">
                 Portada (Color)
-              </Typography>
+              </span>
               <Button
-                size="small"
-                variant="text"
-                startIcon={<PaletteOutlinedIcon sx={{ fontSize: 15 }} />}
+                size="sm"
+                variant="ghost"
                 onClick={() => setShowColorPicker((v) => !v)}
-                sx={{ fontSize: '0.75rem', minHeight: 24, p: 0.5 }}
+                className="h-6 px-2 text-xs gap-1"
               >
+                <Palette className="h-3.5 w-3.5" />
                 {showColorPicker ? 'Ocultar' : 'Elegir'}
               </Button>
-            </Stack>
+            </div>
 
             {showColorPicker ? (
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 0.5 }}>
-                <Tooltip title="Sin portada">
-                  <Box
+              <div className="flex flex-wrap gap-2 mt-1.5">
+                <SimpleTooltip content="Sin portada">
+                  <button
+                    type="button"
                     onClick={() => setCover(null)}
-                    sx={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: '50%',
-                      border: '2px dashed',
-                      borderColor: 'divider',
-                      cursor: 'pointer',
-                      display: 'grid',
-                      placeItems: 'center',
-                      '&:hover': { borderColor: 'primary.main' },
-                    }}
+                    aria-label="Sin portada"
+                    className="w-6 h-6 rounded-full border-2 border-dashed border-border hover:border-primary flex items-center justify-center cursor-pointer transition-colors"
                   >
-                    {!coverColor ? <CheckIcon sx={{ fontSize: 14 }} /> : null}
-                  </Box>
-                </Tooltip>
+                    {!coverColor ? <Check className="h-3.5 w-3.5" /> : null}
+                  </button>
+                </SimpleTooltip>
                 {TRELLO_COVER_COLORS.map((c) => {
                   const active = coverColor === c.value
                   return (
-                    <Tooltip key={c.value} title={c.name}>
-                      <Box
+                    <SimpleTooltip key={c.value} content={c.name}>
+                      <button
+                        type="button"
                         onClick={() => setCover(c.value)}
-                        sx={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: '50%',
-                          bgcolor: c.value,
-                          cursor: 'pointer',
-                          display: 'grid',
-                          placeItems: 'center',
-                          boxShadow: active ? '0 0 0 2px #fff, 0 0 0 4px ' + c.value : 'none',
-                          transition: 'transform 120ms ease',
-                          '&:hover': { transform: 'scale(1.15)' },
-                        }}
+                        aria-label={c.name}
+                        style={{ backgroundColor: c.value }}
+                        className={`w-6 h-6 rounded-full flex items-center justify-center cursor-pointer transition-transform hover:scale-110 ${
+                          active ? 'ring-2 ring-background ring-offset-2 ring-offset-primary' : ''
+                        }`}
                       >
-                        {active ? <CheckIcon sx={{ fontSize: 14, color: '#fff' }} /> : null}
-                      </Box>
-                    </Tooltip>
+                        {active ? <Check className="h-3.5 w-3.5 text-white" /> : null}
+                      </button>
+                    </SimpleTooltip>
                   )
                 })}
-              </Box>
+              </div>
             ) : null}
-          </Box>
+          </div>
 
-          <Divider />
+          <Separator />
 
           {/* Acciones */}
-          <Stack direction="row" spacing={1}>
+          <div className="flex gap-2">
             <Button
-              size="small"
-              variant="outlined"
-              color="inherit"
-              startIcon={<ContentCopyIcon sx={{ fontSize: 15 }} />}
+              size="sm"
+              variant="outline"
               onClick={handleDuplicate}
-              sx={{ flex: 1 }}
+              className="flex-1 gap-1.5 text-xs"
             >
+              <Copy className="h-3.5 w-3.5" />
               Duplicar
             </Button>
             <Button
-              size="small"
-              variant="outlined"
-              color="error"
-              startIcon={<DeleteOutlineIcon sx={{ fontSize: 15 }} />}
+              size="sm"
+              variant="outline"
               onClick={handleDelete}
-              sx={{ flex: 1 }}
+              className="flex-1 gap-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
             >
+              <Trash2 className="h-3.5 w-3.5" />
               Eliminar
             </Button>
-          </Stack>
-        </Stack>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   )

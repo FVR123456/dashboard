@@ -1,11 +1,11 @@
 import { supabase } from './supabase'
-import { emptySnapshot, type EntityKey, type Project, type Resource, type Snapshot, type Task } from '@/types'
+import { emptySnapshot, type EntityKey, type EntityRow, type Note, type Project, type Resource, type Snapshot, type Task } from '@/types'
 import { validateSnapshot } from '@/domain/validation'
 
 export interface Backend {
   kind: 'local' | 'cloud'
   load(userId: string): Promise<Snapshot>
-  put(entity: EntityKey, rows: Snapshot[EntityKey], userId: string): Promise<void>
+  put(entity: EntityKey, rows: EntityRow[], userId: string): Promise<void>
   remove(entity: EntityKey, ids: string[], userId: string): Promise<void>
   replaceAll(snapshot: Snapshot, userId: string): Promise<void>
 }
@@ -17,12 +17,15 @@ const key = (userId: string) => `dashboard:data:${userId}`
 function readLocal(userId: string): Snapshot {
   try {
     const raw = localStorage.getItem(key(userId))
-    if (!raw) return emptySnapshot()
+    const legacyNotesRaw = localStorage.getItem(`dashboard:notes:${userId}`)
+    const legacyNotes = legacyNotesRaw ? (JSON.parse(legacyNotesRaw) as Note[]) : []
+    if (!raw) return { ...emptySnapshot(), notes: legacyNotes }
     const parsed = JSON.parse(raw) as Partial<Snapshot>
     return {
       tasks: parsed.tasks ?? [],
       projects: parsed.projects ?? [],
       resources: parsed.resources ?? [],
+      notes: parsed.notes ?? legacyNotes,
     }
   } catch {
     return emptySnapshot()
@@ -40,18 +43,21 @@ export const localBackend: Backend = {
   },
   async put(entity, rows, userId) {
     const snap = readLocal(userId)
-    const list = snap[entity] as { id: string }[]
+    const list = (snap[entity] ?? []) as { id: string }[]
     for (const row of rows as { id: string }[]) {
       const i = list.findIndex((x) => x.id === row.id)
       if (i >= 0) list[i] = row
       else list.push(row)
     }
+    ;(snap as unknown as Record<string, unknown>)[entity] = list
     writeLocal(userId, snap)
   },
   async remove(entity, ids, userId) {
     const snap = readLocal(userId)
     const set = new Set(ids)
-    ;(snap[entity] as { id: string }[]) = (snap[entity] as { id: string }[]).filter((x) => !set.has(x.id))
+    ;(snap as unknown as Record<string, unknown>)[entity] = ((snap[entity] ?? []) as { id: string }[]).filter(
+      (x) => !set.has(x.id),
+    )
     writeLocal(userId, snap)
   },
   async replaceAll(snapshot, userId) {
@@ -68,9 +74,10 @@ const TABLE: Record<EntityKey, string> = {
   tasks: 'tasks',
   projects: 'projects',
   resources: 'resources',
+  notes: 'notes',
 }
 
-export function toRow(entity: EntityKey, row: Task | Project | Resource, userId: string): Row {
+export function toRow(entity: EntityKey, row: EntityRow, userId: string): Row {
   if (entity === 'tasks') {
     const t = row as Task
     return {
@@ -89,6 +96,8 @@ export function toRow(entity: EntityKey, row: Task | Project | Resource, userId:
       recurrence: t.recurrence
         ? { ...t.recurrence, nextId: t.recurrenceNextId ?? t.recurrence.nextId ?? null }
         : null,
+      cover_color: t.coverColor ?? null,
+      links: t.links ?? [],
       estimate_min: t.estimateMin,
       spent_min: t.spentMin,
       created_at: t.createdAt,
@@ -107,6 +116,21 @@ export function toRow(entity: EntityKey, row: Task | Project | Resource, userId:
       created_at: p.createdAt,
     }
   }
+  if (entity === 'notes') {
+    const n = row as Note
+    return {
+      id: n.id,
+      user_id: userId,
+      project_id: n.projectId,
+      text: n.text,
+      images: n.images,
+      pinned: n.pinned,
+      archived: Boolean(n.archived),
+      color: n.color ?? null,
+      created_at: n.createdAt,
+      updated_at: n.updatedAt,
+    }
+  }
   const r = row as Resource
   return {
     id: r.id,
@@ -123,7 +147,7 @@ export function toRow(entity: EntityKey, row: Task | Project | Resource, userId:
   }
 }
 
-export function fromRow(entity: EntityKey, r: Row): Task | Project | Resource {
+export function fromRow(entity: EntityKey, r: Row): EntityRow {
   if (entity === 'tasks') {
     return {
       id: r.id as string,
@@ -139,6 +163,8 @@ export function fromRow(entity: EntityKey, r: Row): Task | Project | Resource {
       parentId: (r.parent_id as string) ?? null,
       recurrence: (r.recurrence as Task['recurrence']) ?? null,
       recurrenceNextId: ((r.recurrence as { nextId?: string | null } | null)?.nextId as string | undefined) ?? null,
+      coverColor: (r.cover_color as string) ?? null,
+      links: (r.links as Task['links']) ?? [],
       estimateMin: (r.estimate_min as number) ?? null,
       spentMin: (r.spent_min as number) ?? 0,
       createdAt: (r.created_at as string) ?? new Date().toISOString(),
@@ -154,6 +180,19 @@ export function fromRow(entity: EntityKey, r: Row): Task | Project | Resource {
       position: (r.position as number) ?? 0,
       createdAt: (r.created_at as string) ?? new Date().toISOString(),
     } satisfies Project
+  }
+  if (entity === 'notes') {
+    return {
+      id: r.id as string,
+      projectId: (r.project_id as string) ?? null,
+      text: (r.text as string) ?? '',
+      images: (r.images as string[]) ?? [],
+      pinned: Boolean(r.pinned),
+      archived: Boolean(r.archived),
+      color: (r.color as string) ?? null,
+      createdAt: (r.created_at as string) ?? new Date().toISOString(),
+      updatedAt: (r.updated_at as string) ?? new Date().toISOString(),
+    } satisfies Note
   }
   return {
     id: r.id as string,
@@ -205,22 +244,24 @@ export const cloudBackend: Backend = {
       return all
     }
 
-    const [tasksData, projects, resources] = await Promise.all([
+    const [tasksData, projects, resources, notesRes] = await Promise.all([
       fetchAllTasks(),
       supabase.from('projects').select('*').eq('user_id', userId),
       supabase.from('resources').select('*').eq('user_id', userId),
+      supabase.from('notes').select('*').eq('user_id', userId).order('updated_at', { ascending: false }),
     ])
-    const err = projects.error ?? resources.error
+    const err = projects.error ?? resources.error ?? notesRes.error
     if (err) throw new Error(err.message)
     return {
       tasks: tasksData.map((r) => fromRow('tasks', r) as Task),
       projects: (projects.data ?? []).map((r) => fromRow('projects', r) as Project),
       resources: (resources.data ?? []).map((r) => fromRow('resources', r) as Resource),
+      notes: (notesRes.data ?? []).map((r) => fromRow('notes', r) as Note),
     }
   },
   async put(entity, rows, userId) {
     if (!supabase || rows.length === 0) return
-    const payload = (rows as (Task | Project | Resource)[]).map((r) => toRow(entity, r, userId))
+    const payload = rows.map((r) => toRow(entity, r, userId))
     const { error } = await supabase.from(TABLE[entity]).upsert(payload)
     if (error) throw new Error(error.message)
   },
@@ -233,39 +274,24 @@ export const cloudBackend: Backend = {
     if (!supabase) return
     const valid = validateSnapshot(snapshot)
 
-    // Intento 1: Transacción atómica mediante función RPC si está desplegada en Postgres
-    try {
-      const { error: rpcErr } = await supabase.rpc('import_snapshot', {
-        p_projects: valid.projects.map((p) => toRow('projects', p, userId)),
-        p_tasks: valid.tasks.map((t) => toRow('tasks', t, userId)),
-        p_resources: valid.resources.map((r) => toRow('resources', r, userId)),
-      })
-      if (!rpcErr) return
-    } catch {
-      // Si la función RPC no existe en la BD remota, proceder con reemplazo seguro verificado
+    // Transacción atómica mediante función RPC en Postgres
+    const { error: rpcErr } = await supabase.rpc('import_snapshot', {
+      p_projects: valid.projects.map((p) => toRow('projects', p, userId)),
+      p_tasks: valid.tasks.map((t) => toRow('tasks', t, userId)),
+      p_resources: valid.resources.map((r) => toRow('resources', r, userId)),
+    })
+    if (rpcErr) {
+      throw new Error(`Error al importar datos en la nube: ${rpcErr.message}`)
     }
-
-    // Intento 2: Reemplazo verificado. Preparar filas antes de cualquier borrado.
-    const projectRows = valid.projects.map((p) => toRow('projects', p, userId))
-    const taskRows = valid.tasks.map((t) => toRow('tasks', t, userId))
-    const resourceRows = valid.resources.map((r) => toRow('resources', r, userId))
-
-    for (const entity of ['tasks', 'projects', 'resources'] as EntityKey[]) {
-      const { error } = await supabase.from(TABLE[entity]).delete().eq('user_id', userId)
-      if (error) throw new Error(`Error al limpiar ${TABLE[entity]}: ${error.message}`)
-    }
-
-    if (projectRows.length > 0) {
-      const { error } = await supabase.from('projects').insert(projectRows)
-      if (error) throw new Error(`Error al insertar proyectos: ${error.message}`)
-    }
-    if (taskRows.length > 0) {
-      const { error } = await supabase.from('tasks').insert(taskRows)
-      if (error) throw new Error(`Error al insertar tareas: ${error.message}`)
-    }
-    if (resourceRows.length > 0) {
-      const { error } = await supabase.from('resources').insert(resourceRows)
-      if (error) throw new Error(`Error al insertar recursos: ${error.message}`)
+    if (snapshot.notes !== undefined) {
+      const { error: delErr } = await supabase.from('notes').delete().eq('user_id', userId)
+      if (delErr) throw new Error(`Error al limpiar notas en la nube: ${delErr.message}`)
+      if (valid.notes && valid.notes.length > 0) {
+        const { error: notesErr } = await supabase
+          .from('notes')
+          .upsert(valid.notes.map((n) => toRow('notes', n, userId)))
+        if (notesErr) throw new Error(`Error al importar notas: ${notesErr.message}`)
+      }
     }
   },
 }

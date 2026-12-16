@@ -22,6 +22,8 @@ export interface Task {
   parentId: string | null
   recurrence: Recurrence | null
   recurrenceNextId?: string | null
+  coverColor?: string | null
+  links?: { id: string; title: string; url: string }[]
   estimateMin: number | null
   spentMin: number
   createdAt: string
@@ -52,14 +54,27 @@ export interface Resource {
   createdAt: string
 }
 
+export interface Note {
+  id: string
+  projectId: string | null
+  text: string
+  images: string[]
+  pinned: boolean
+  archived?: boolean
+  color?: string | null
+  createdAt: string
+  updatedAt: string
+}
+
 export interface Snapshot {
   tasks: Task[]
   projects: Project[]
   resources: Resource[]
+  notes?: Note[]
 }
 
-export type EntityKey = keyof Snapshot
-export type EntityRow = Task | Project | Resource
+export type EntityKey = 'tasks' | 'projects' | 'resources' | 'notes'
+export type EntityRow = Task | Project | Resource | Note
 
 export const STATUSES: TaskStatus[] = ['backlog', 'todo', 'doing', 'blocked', 'done']
 
@@ -95,13 +110,13 @@ export const PROJECT_COLORS = [
   '#1E40AF',
   '#0F766E',
   '#B45309',
-  '#7C3AED',
+  '#10069F',
   '#BE123C',
   '#0369A1',
   '#4D7C0F',
-  '#9333EA',
+  '#334155',
 ]
 
 export function emptySnapshot(): Snapshot {
-  return { tasks: [], projects: [], resources: [] }
+  return { tasks: [], projects: [], resources: [], notes: [] }
 }

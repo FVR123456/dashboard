@@ -1,14 +1,6 @@
 import React, { Component, type ErrorInfo, type ReactNode } from 'react'
-import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
-import Paper from '@mui/material/Paper'
-import Typography from '@mui/material/Typography'
-import { Stack } from '@/components/ui'
-import Collapse from '@mui/material/Collapse'
-import ErrorOutlinedIcon from '@mui/icons-material/ErrorOutlined'
-import RefreshIcon from '@mui/icons-material/Refresh'
-import HomeIcon from '@mui/icons-material/Home'
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
+import { AlertTriangle, RotateCcw, Home, ChevronDown } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
 export interface ErrorBoundaryProps {
   children: ReactNode
@@ -40,7 +32,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
-    // Log safe error telemetry without crashing
     try {
       console.error('[ErrorBoundary] React rendering error caught:', error)
       if (errorInfo?.componentStack) {
@@ -94,154 +85,56 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       }
 
       return (
-        <Box
-          sx={{
-            minHeight: '80vh',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            p: 3,
-          }}
-        >
-          <Paper
-            elevation={0}
-            sx={{
-              maxWidth: 520,
-              width: '100%',
-              p: { xs: 3, sm: 4 },
-              borderRadius: 3,
-              border: '1px solid',
-              borderColor: 'divider',
-              boxShadow: (theme) =>
-                theme.palette.mode === 'dark'
-                  ? '0 12px 32px rgba(0,0,0,0.5)'
-                  : '0 12px 32px rgba(15,23,42,0.08)',
-              textAlign: 'center',
-            }}
-          >
-            <Box
-              sx={{
-                width: 64,
-                height: 64,
-                borderRadius: '50%',
-                bgcolor: (theme) =>
-                  theme.palette.mode === 'dark'
-                    ? 'rgba(239, 68, 68, 0.16)'
-                    : 'rgba(239, 68, 68, 0.1)',
-                color: 'error.main',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                mb: 2.5,
-              }}
-            >
-              <ErrorOutlinedIcon sx={{ fontSize: 36 }} />
-            </Box>
+        <div className="min-h-[80vh] flex items-center justify-center p-6 bg-background">
+          <div className="max-w-lg w-full p-6 sm:p-8 rounded-2xl border border-border bg-card shadow-2xl text-center">
+            <div className="w-16 h-16 rounded-full bg-rose-500/10 text-rose-500 inline-flex items-center justify-center mb-5">
+              <AlertTriangle className="w-8 h-8" />
+            </div>
 
-            <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5 }}>
+            <h2 className="text-xl font-bold tracking-tight mb-2 text-foreground">
               ¡Ups! Algo no salió como esperábamos
-            </Typography>
+            </h2>
 
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ mb: 3.5, lineHeight: 1.6 }}
-            >
+            <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
               La aplicación ha detectado un problema inesperado en esta vista. Puedes intentar
               recargar la página o regresar al inicio para continuar trabajando.
-            </Typography>
+            </p>
 
-            <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              spacing={1.5}
-              justifyContent="center"
-              sx={{ mb: 2 }}
-            >
-              <Button
-                variant="contained"
-                color="primary"
-                startIcon={<RefreshIcon />}
-                onClick={this.handleReload}
-                sx={{
-                  px: 2.5,
-                  py: 1,
-                  fontWeight: 600,
-                  textTransform: 'none',
-                  borderRadius: 2,
-                }}
-              >
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-4">
+              <Button onClick={this.handleReload} className="gap-2 w-full sm:w-auto">
+                <RotateCcw className="w-4 h-4" />
                 Recargar
               </Button>
-              <Button
-                variant="outlined"
-                color="inherit"
-                startIcon={<HomeIcon />}
-                onClick={this.handleGoHome}
-                sx={{
-                  px: 2.5,
-                  py: 1,
-                  fontWeight: 600,
-                  textTransform: 'none',
-                  borderRadius: 2,
-                  borderColor: 'divider',
-                }}
-              >
+              <Button variant="outline" onClick={this.handleGoHome} className="gap-2 w-full sm:w-auto">
+                <Home className="w-4 h-4" />
                 Volver al inicio
               </Button>
-            </Stack>
+            </div>
 
             {error?.message && (
-              <Box sx={{ mt: 2, textAlign: 'left' }}>
-                <Button
-                  size="small"
-                  color="inherit"
+              <div className="mt-4 text-left border-t border-border pt-4">
+                <button
+                  type="button"
                   onClick={this.toggleDetails}
-                  endIcon={
-                    <ExpandMoreIcon
-                      sx={{
-                        transform: showDetails ? 'rotate(180deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.2s ease',
-                      }}
-                    />
-                  }
-                  sx={{
-                    textTransform: 'none',
-                    fontSize: '0.8rem',
-                    color: 'text.secondary',
-                    mx: 'auto',
-                    display: 'flex',
-                  }}
+                  className="mx-auto flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  {showDetails ? 'Ocultar detalles técnicos' : 'Ver detalles técnicos'}
-                </Button>
-                <Collapse in={showDetails}>
-                  <Box
-                    component="pre"
-                    sx={{
-                      mt: 1.5,
-                      p: 1.5,
-                      borderRadius: 1.5,
-                      bgcolor: (theme) =>
-                        theme.palette.mode === 'dark' ? 'rgba(0,0,0,0.4)' : 'grey.100',
-                      color: 'error.main',
-                      fontSize: '0.75rem',
-                      fontFamily: 'monospace',
-                      overflowX: 'auto',
-                      maxHeight: 180,
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word',
-                      border: '1px solid',
-                      borderColor: 'divider',
-                    }}
-                  >
+                  <span>{showDetails ? 'Ocultar detalles técnicos' : 'Ver detalles técnicos'}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                      showDetails ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+                {showDetails && (
+                  <pre className="mt-3 p-3 rounded-lg bg-muted text-rose-500 text-xs font-mono overflow-x-auto max-h-48 whitespace-pre-wrap break-words border border-border">
                     {error.name}: {error.message}
                     {error.stack ? `\n\n${error.stack}` : ''}
-                  </Box>
-                </Collapse>
-              </Box>
+                  </pre>
+                )}
+              </div>
             )}
-          </Paper>
-        </Box>
+          </div>
+        </div>
       )
     }
 

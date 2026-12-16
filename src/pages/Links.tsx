@@ -1,193 +1,75 @@
 import { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
-import Card from '@mui/material/Card'
-import Chip from '@mui/material/Chip'
-import Dialog from '@mui/material/Dialog'
-import DialogActions from '@mui/material/DialogActions'
-import DialogContent from '@mui/material/DialogContent'
-import DialogTitle from '@mui/material/DialogTitle'
-import IconButton from '@mui/material/IconButton'
-import InputAdornment from '@mui/material/InputAdornment'
-import MenuItem from '@mui/material/MenuItem'
-import { Stack, Typography } from '@/components/ui'
-import TextField from '@mui/material/TextField'
-import ToggleButton from '@mui/material/ToggleButton'
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
-import Tooltip from '@mui/material/Tooltip'
-import { alpha, useTheme } from '@mui/material/styles'
-import AddIcon from '@mui/icons-material/Add'
-import AccountTreeIcon from '@mui/icons-material/AccountTree'
-import BarChartIcon from '@mui/icons-material/BarChart'
-import BoltIcon from '@mui/icons-material/Bolt'
-import CheckIcon from '@mui/icons-material/Check'
-import ContentCopyIcon from '@mui/icons-material/ContentCopy'
-import DeleteIcon from '@mui/icons-material/DeleteOutlined'
-import EditIcon from '@mui/icons-material/Edit'
-import GridViewIcon from '@mui/icons-material/GridView'
-import HubIcon from '@mui/icons-material/Hub'
-import LinkIcon from '@mui/icons-material/Link'
-import MenuBookIcon from '@mui/icons-material/MenuBook'
-import OpenInNewIcon from '@mui/icons-material/OpenInNew'
-import PushPinIcon from '@mui/icons-material/PushPin'
-import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined'
-import SearchIcon from '@mui/icons-material/Search'
-import StickyNote2Icon from '@mui/icons-material/StickyNote2'
-import StorageIcon from '@mui/icons-material/Storage'
-import ViewListIcon from '@mui/icons-material/ViewList'
-import WorkspacesIcon from '@mui/icons-material/WorkspacesOutlined'
-import { EmptyState, SectionTitle } from '@/components/ui/bits'
+import {
+  BarChart2,
+  BookOpen,
+  Check,
+  Copy,
+  Database,
+  ExternalLink,
+  FileText,
+  Folder,
+  GitBranch,
+  Layers,
+  LayoutGrid,
+  Link as LinkIcon,
+  List,
+  Pencil,
+  Pin,
+  Plus,
+  Search,
+  Share2,
+  Trash2,
+  Zap,
+} from 'lucide-react'
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SimpleTooltip,
+  Textarea,
+} from '@/components/ui'
 import { useData } from '@/hooks'
 import { fmt } from '@/utils/dates'
+import {
+  detectKindFromUrl,
+  extractDomain,
+  getPlatformBadge,
+  sanitizeHttpUrl,
+  type PlatformBadge,
+} from '@/utils/urls'
 import { RESOURCE_LABEL, type Resource, type ResourceKind } from '@/types'
-import { COMPONENT, PRIMITIVE, TYPOGRAPHY, mono } from '@/theme'
+import { mono } from '@/theme'
 
-const KIND_ICON: Record<ResourceKind, React.ReactNode> = {
-  report: <BarChartIcon />,
-  notebook: <MenuBookIcon />,
-  pipeline: <AccountTreeIcon />,
-  lakehouse: <StorageIcon />,
-  link: <LinkIcon />,
-  note: <StickyNote2Icon />,
+export { detectKindFromUrl, extractDomain, getPlatformBadge, sanitizeHttpUrl, type PlatformBadge }
+
+const KIND_ICON: Record<ResourceKind, React.ComponentType<{ className?: string }>> = {
+  report: BarChart2,
+  notebook: BookOpen,
+  pipeline: GitBranch,
+  lakehouse: Database,
+  link: LinkIcon,
+  note: FileText,
 }
 
 const KIND_COLOR: Record<ResourceKind, string> = {
-  report: PRIMITIVE.amber[700],
-  notebook: PRIMITIVE.blue[800],
-  pipeline: PRIMITIVE.teal[700],
-  lakehouse: PRIMITIVE.purple[600],
-  link: PRIMITIVE.slate[500],
-  note: PRIMITIVE.sky[700],
-}
-
-export function extractDomain(url: string): string {
-  if (!url) return ''
-  try {
-    const u = new URL(url.startsWith('http') ? url : `https://${url}`)
-    return u.hostname.replace(/^www\./, '')
-  } catch {
-    return ''
-  }
-}
-
-export interface PlatformBadge {
-  name: string
-  color: string
-}
-
-export function getPlatformBadge(url: string): PlatformBadge | null {
-  if (!url) return null
-  const lower = url.toLowerCase()
-  // SAP Systems (Fiori, S/4HANA, BTP, SAC, Ariba, Concur, SuccessFactors)
-  if (
-    lower.includes('sap.com') ||
-    lower.includes('ondemand.com') ||
-    lower.includes('sapanalytics.cloud') ||
-    lower.includes('successfactors.com') ||
-    lower.includes('concursolutions.com') ||
-    lower.includes('ariba.com') ||
-    lower.includes('fiori') ||
-    lower.includes('s4hana')
-  ) {
-    return { name: 'SAP', color: PRIMITIVE.sap[500] }
-  }
-  // Microsoft Fabric & Power BI
-  if (lower.includes('powerbi.com') || lower.includes('fabric.microsoft.com')) {
-    return { name: 'Power BI', color: PRIMITIVE.amber[600] }
-  }
-  // Microsoft 365 (SharePoint, OneDrive, Teams, Office)
-  if (
-    lower.includes('sharepoint.com') ||
-    lower.includes('office.com') ||
-    lower.includes('teams.microsoft.com') ||
-    lower.includes('onedrive')
-  ) {
-    return { name: 'M365', color: PRIMITIVE.sky[600] }
-  }
-  // Atlassian (Jira, Confluence)
-  if (lower.includes('atlassian.net') || lower.includes('jira') || lower.includes('confluence')) {
-    return { name: 'Atlassian', color: PRIMITIVE.blue[600] }
-  }
-  // Google Workspace
-  if (lower.includes('docs.google.com') || lower.includes('drive.google.com')) {
-    return { name: 'Google', color: PRIMITIVE.red[500] }
-  }
-  // Databricks / Snowflake
-  if (lower.includes('databricks.com')) {
-    return { name: 'Databricks', color: PRIMITIVE.red[600] }
-  }
-  if (lower.includes('snowflake.com')) {
-    return { name: 'Snowflake', color: PRIMITIVE.sky[500] }
-  }
-  // Salesforce / ServiceNow
-  if (lower.includes('salesforce.com') || lower.includes('force.com')) {
-    return { name: 'Salesforce', color: PRIMITIVE.sky[600] }
-  }
-  if (lower.includes('service-now.com')) {
-    return { name: 'ServiceNow', color: PRIMITIVE.emerald[600] }
-  }
-  // GitHub / GitLab
-  if (lower.includes('github.com')) {
-    return { name: 'GitHub', color: PRIMITIVE.slate[600] }
-  }
-  return null
-}
-
-export function detectKindFromUrl(url: string): ResourceKind | null {
-  const lower = url.toLowerCase()
-  if (
-    lower.includes('powerbi.com') ||
-    lower.includes('fabric.microsoft.com') ||
-    lower.includes('sapanalytics.cloud') ||
-    lower.includes('tableau.com') ||
-    lower.includes('looker.com')
-  ) {
-    return 'report'
-  }
-  if (
-    lower.includes('databricks.com') ||
-    lower.includes('colab.research.google') ||
-    lower.includes('jupyter')
-  ) {
-    return 'notebook'
-  }
-  if (
-    lower.includes('datafactory.azure.com') ||
-    lower.includes('airflow') ||
-    lower.includes('pipeline') ||
-    lower.includes('jenkins')
-  ) {
-    return 'pipeline'
-  }
-  if (
-    lower.includes('lakehouse') ||
-    lower.includes('synapse') ||
-    lower.includes('snowflake.com') ||
-    lower.includes('hanacloud')
-  ) {
-    return 'lakehouse'
-  }
-  if (
-    lower.includes('notion.so') ||
-    lower.includes('docs.google.com') ||
-    lower.includes('confluence') ||
-    lower.includes('sharepoint.com')
-  ) {
-    return 'note'
-  }
-  if (
-    lower.includes('sap.com') ||
-    lower.includes('ondemand.com') ||
-    lower.includes('fiori') ||
-    lower.includes('s4hana') ||
-    lower.includes('successfactors') ||
-    lower.includes('concur') ||
-    lower.includes('ariba')
-  ) {
-    return 'link'
-  }
-  return null
+  report: '#d97706', // amber-600
+  notebook: '#2563eb', // blue-600
+  pipeline: '#0d9488', // teal-600
+  lakehouse: '#4f46e5', // indigo-600
+  link: '#64748b', // slate-500
+  note: '#0284c7', // sky-600
 }
 
 const emptyDraft = (): Partial<Resource> => ({
@@ -200,7 +82,6 @@ const emptyDraft = (): Partial<Resource> => ({
 })
 
 export function Links() {
-  const theme = useTheme()
   const { resources, addResource, updateResource, deleteResource } = useData()
   const [query, setQuery] = useState('')
   const [kindFilter, setKindFilter] = useState<ResourceKind | 'all'>('all')
@@ -275,16 +156,21 @@ export function Links() {
 
   const save = () => {
     if (!draft.title?.trim()) return
-    if (editing) updateResource(editing.id, draft)
-    else addResource({ ...draft, title: draft.title })
+    const rawUrl = draft.url?.trim() || ''
+    const safeUrl = rawUrl ? sanitizeHttpUrl(rawUrl) : ''
+    const payload = { ...draft, title: draft.title.trim(), url: safeUrl }
+    if (editing) updateResource(editing.id, payload)
+    else addResource(payload)
     setOpen(false)
   }
 
   const renderCard = (r: Resource) => {
     const color = KIND_COLOR[r.kind]
-    const domain = extractDomain(r.url)
-    const platform = getPlatformBadge(r.url)
+    const safeUrl = sanitizeHttpUrl(r.url)
+    const domain = extractDomain(safeUrl)
+    const platform = getPlatformBadge(safeUrl)
     const accentColor = platform?.color ?? color
+    const IconComp = KIND_ICON[r.kind]
 
     return (
       <motion.div
@@ -292,262 +178,172 @@ export function Links() {
         whileHover={{ y: -3, scale: 1.008 }}
         whileTap={{ scale: 0.99 }}
         transition={{ type: 'spring', stiffness: 380, damping: 24 }}
-        style={{ display: 'flex', flexDirection: 'column' }}
+        className="flex flex-col h-full"
       >
-        <Card
-          sx={{
-            p: 2,
-            height: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 1.25,
-            borderRadius: `${COMPONENT.radiusDefault + 2}px`,
-            background: (t) =>
-              t.palette.mode === 'dark'
-                ? `linear-gradient(145deg, ${alpha(accentColor, 0.09)} 0%, ${alpha(t.palette.background.paper, 0.92)} 42%)`
-                : `linear-gradient(145deg, ${alpha(accentColor, 0.045)} 0%, ${t.palette.background.paper} 42%)`,
-            border: '1px solid',
-            borderColor: (t) => alpha(t.palette.divider, 0.85),
-            position: 'relative',
-            overflow: 'hidden',
-            transition: 'border-color 200ms ease, box-shadow 200ms ease',
-            '&:hover': {
-              borderColor: alpha(accentColor, 0.45),
-              boxShadow: (t) =>
-                t.palette.mode === 'dark'
-                  ? `0 14px 32px -4px rgba(0, 0, 0, 0.6), 0 0 0 1px ${alpha(accentColor, 0.22)}, 0 4px 16px ${alpha(accentColor, 0.12)}`
-                  : `0 10px 28px -4px rgba(15, 23, 42, 0.1), 0 0 0 1px ${alpha(accentColor, 0.18)}, 0 4px 14px ${alpha(accentColor, 0.06)}`,
-            },
-            '&:hover .res-actions': { opacity: 1, transform: 'translateY(0)' },
-          }}
-        >
-          <Stack direction="row" spacing={1.5} alignItems="flex-start">
-            <Box
-              sx={{
+        <Card className="group relative flex flex-col h-full p-4 gap-3 bg-card border-border hover:border-border/80 hover:shadow-lg transition-all duration-200">
+          <div className="flex items-start gap-3">
+            {/* Ícono de tipo de recurso */}
+            <div
+              style={{
                 color,
-                bgcolor: alpha(color, 0.14),
-                borderRadius: 2,
-                p: 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-                border: '1px solid',
-                borderColor: alpha(color, 0.24),
-                boxShadow: `0 2px 8px ${alpha(color, 0.12)}`,
-                '& svg': { fontSize: 20 },
+                backgroundColor: `${color}18`,
+                borderColor: `${color}35`,
               }}
+              className="flex items-center justify-center w-9 h-9 rounded-lg border shrink-0 shadow-xs"
             >
-              {KIND_ICON[r.kind]}
-            </Box>
-            <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Typography
-                variant="subtitle1"
-                sx={{ fontWeight: 650, fontSize: '0.9rem', lineHeight: 1.35 }}
-                noWrap
-                title={r.title}
-              >
+              <IconComp className="h-4 w-4" />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <h3 className="font-semibold text-sm leading-snug text-foreground truncate" title={r.title}>
                 {r.title}
-              </Typography>
+              </h3>
 
-              {/* Crisp Category & Kind Badges */}
-              <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.5, flexWrap: 'wrap', gap: 0.5 }}>
-                <Chip
-                  size="small"
-                  label={RESOURCE_LABEL[r.kind]}
-                  sx={{
-                    bgcolor: alpha(color, 0.12),
+              {/* Insignias de categoría y plataforma */}
+              <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                <span
+                  style={{
                     color,
-                    border: `1px solid ${alpha(color, 0.3)}`,
-                    height: 20,
-                    fontSize: '0.6875rem',
-                    fontWeight: 600,
-                    letterSpacing: '0.01em',
+                    backgroundColor: `${color}14`,
+                    borderColor: `${color}30`,
                   }}
-                />
-                {platform ? (
-                  <Chip
-                    size="small"
-                    label={platform.name}
-                    sx={{
-                      bgcolor: alpha(platform.color, 0.12),
-                      color: platform.color,
-                      borderColor: alpha(platform.color, 0.38),
-                      borderWidth: 1,
-                      borderStyle: 'solid',
-                      height: 20,
-                      fontSize: '0.6875rem',
-                      fontWeight: 700,
-                    }}
-                  />
-                ) : null}
-                {r.workspace ? (
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    label={r.workspace}
-                    sx={{
-                      height: 20,
-                      fontSize: '0.6875rem',
-                      borderColor: 'divider',
-                      color: 'text.secondary',
-                    }}
-                  />
-                ) : null}
-                {domain ? (
-                  <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.6875rem' }} noWrap>
-                    · {domain}
-                  </Typography>
-                ) : null}
-              </Stack>
-            </Box>
+                  className="inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded border"
+                >
+                  {RESOURCE_LABEL[r.kind]}
+                </span>
 
-            {/* Smooth Hover Action: Pin */}
-            <Tooltip title={r.pinned ? 'Quitar de fijados' : 'Fijar en Hoy'}>
-              <IconButton
-                size="small"
+                {platform ? (
+                  <span
+                    style={{
+                      color: platform.color,
+                      backgroundColor: `${platform.color}14`,
+                      borderColor: `${platform.color}35`,
+                    }}
+                    className="inline-flex items-center text-[10px] font-bold px-1.5 py-0.5 rounded border"
+                  >
+                    {platform.name}
+                  </span>
+                ) : null}
+
+                {r.workspace ? (
+                  <Badge variant="outline" className="text-[10px] font-medium px-1.5 py-0 text-muted-foreground">
+                    {r.workspace}
+                  </Badge>
+                ) : null}
+
+                {domain ? (
+                  <span className="text-[11px] text-muted-foreground truncate">
+                    · {domain}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Acción de fijar */}
+            <SimpleTooltip content={r.pinned ? 'Quitar de fijados' : 'Fijar en Hoy'}>
+              <Button
+                variant="ghost"
+                size="icon"
                 onClick={() => updateResource(r.id, { pinned: !r.pinned })}
                 aria-label={r.pinned ? 'Quitar de fijados' : 'Fijar'}
-                sx={{
-                  color: r.pinned ? 'warning.main' : 'text.disabled',
-                  bgcolor: r.pinned ? alpha(theme.palette.warning.main, 0.12) : 'transparent',
-                  width: 28,
-                  height: 28,
-                  borderRadius: 1.5,
-                  transition: 'all 160ms ease',
-                  '&:hover': {
-                    color: 'warning.main',
-                    bgcolor: alpha(theme.palette.warning.main, 0.18),
-                  },
-                }}
+                className={`h-7 w-7 rounded-md transition-colors ${
+                  r.pinned
+                    ? 'text-amber-500 bg-amber-500/10 hover:bg-amber-500/20'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
               >
-                {r.pinned ? <PushPinIcon sx={{ fontSize: 16 }} /> : <PushPinOutlinedIcon sx={{ fontSize: 16 }} />}
-              </IconButton>
-            </Tooltip>
-          </Stack>
+                <Pin className={`h-3.5 w-3.5 ${r.pinned ? 'fill-amber-500' : ''}`} />
+              </Button>
+            </SimpleTooltip>
+          </div>
 
           {r.notes ? (
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{
-                display: '-webkit-box',
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden',
-                fontSize: '0.8125rem',
-                lineHeight: 1.45,
-              }}
-            >
+            <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
               {r.notes}
-            </Typography>
+            </p>
           ) : null}
 
-          <Box sx={{ flex: 1 }} />
+          <div className="flex-1" />
 
-          {/* Smooth Bottom Actions: Open Link, Copy URL, Edit, Delete */}
-          <Stack direction="row" spacing={0.75} alignItems="center" sx={{ pt: 0.5 }}>
-            {r.url ? (
+          {/* Acciones inferiores: Abrir, Copiar, Editar, Eliminar */}
+          <div className="flex items-center gap-1.5 pt-1 border-t border-border/40">
+            {safeUrl ? (
               <>
                 <Button
-                  size="small"
-                  variant="outlined"
-                  component="a"
-                  href={r.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  endIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
-                  onClick={() => updateResource(r.id, { lastOpenedAt: new Date().toISOString() })}
-                  sx={{
-                    textTransform: 'none',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    px: 1.25,
-                    py: 0.25,
-                    borderRadius: 1.5,
-                    borderColor: (t) => alpha(t.palette.divider, 0.8),
-                    color: 'text.primary',
-                    '&:hover': {
-                      borderColor: 'primary.main',
-                      bgcolor: (t) => alpha(t.palette.primary.main, 0.08),
-                    },
-                  }}
+                  variant="outline"
+                  size="sm"
+                  asChild
+                  className="h-7 text-xs font-semibold px-2.5 gap-1 text-foreground hover:border-primary/50 hover:bg-primary/5 transition-colors"
                 >
-                  Abrir
-                </Button>
-                <Tooltip title={copiedId === r.id ? '¡Copiado!' : 'Copiar enlace'}>
-                  <IconButton
-                    size="small"
-                    onClick={(e) => handleCopy(e, r.id, r.url)}
-                    aria-label="Copiar enlace"
-                    sx={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: 1.5,
-                      color: copiedId === r.id ? 'success.main' : 'text.secondary',
-                      bgcolor: copiedId === r.id ? alpha(theme.palette.success.main, 0.12) : 'transparent',
-                      transition: 'all 160ms ease',
-                      '&:hover': {
-                        color: 'primary.main',
-                        bgcolor: (t) => alpha(t.palette.primary.main, 0.08),
-                      },
-                    }}
+                  <a
+                    href={safeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => updateResource(r.id, { lastOpenedAt: new Date().toISOString() })}
                   >
-                    {copiedId === r.id ? <CheckIcon sx={{ fontSize: 16 }} /> : <ContentCopyIcon sx={{ fontSize: 15 }} />}
-                  </IconButton>
-                </Tooltip>
+                    Abrir
+                    <ExternalLink className="h-3 w-3 opacity-70" />
+                  </a>
+                </Button>
+
+                <SimpleTooltip content={copiedId === r.id ? '¡Copiado!' : 'Copiar enlace'}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={(e) => handleCopy(e, r.id, safeUrl)}
+                    aria-label="Copiar enlace"
+                    className={`h-7 w-7 rounded-md transition-colors ${
+                      copiedId === r.id
+                        ? 'text-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {copiedId === r.id ? (
+                      <Check className="h-3.5 w-3.5" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </Button>
+                </SimpleTooltip>
               </>
             ) : (
-              <Typography variant="caption" color="text.secondary">
-                Sin enlace
-              </Typography>
+              <span className="text-xs text-muted-foreground">Sin enlace</span>
             )}
 
-            <Box sx={{ flex: 1 }} />
+            <div className="flex-1" />
 
             {r.lastOpenedAt ? (
-              <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.6875rem' }}>
+              <span className="text-[11px] text-muted-foreground pr-1" style={{ fontFamily: mono }}>
                 {fmt(r.lastOpenedAt, 'd MMM')}
-              </Typography>
+              </span>
             ) : null}
 
-            <Stack
-              direction="row"
-              spacing={0.25}
-              className="res-actions"
-              sx={{
-                opacity: 0,
-                transform: 'translateY(2px)',
-                transition: 'opacity 180ms ease, transform 180ms ease',
-              }}
-            >
-              <Tooltip title="Editar">
-                <IconButton
-                  size="small"
+            <div className="flex items-center gap-0.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+              <SimpleTooltip content="Editar">
+                <Button
+                  variant="ghost"
+                  size="icon"
                   onClick={() => startEdit(r)}
                   aria-label={`Editar ${r.title}`}
-                  sx={{ width: 28, height: 28, borderRadius: 1.5 }}
+                  className="h-7 w-7 rounded-md text-muted-foreground hover:text-foreground"
                 >
-                  <EditIcon sx={{ fontSize: 16 }} />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title="Eliminar">
-                <IconButton
-                  size="small"
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
+
+              <SimpleTooltip content="Eliminar">
+                <Button
+                  variant="ghost"
+                  size="icon"
                   onClick={() => deleteResource(r.id)}
                   aria-label={`Eliminar ${r.title}`}
-                  sx={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 1.5,
-                    '&:hover': { color: 'error.main', bgcolor: (t) => alpha(t.palette.error.main, 0.1) },
-                  }}
+                  className="h-7 w-7 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                 >
-                  <DeleteIcon sx={{ fontSize: 16 }} />
-                </IconButton>
-              </Tooltip>
-            </Stack>
-          </Stack>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </SimpleTooltip>
+            </div>
+          </div>
         </Card>
       </motion.div>
     )
@@ -555,208 +351,168 @@ export function Links() {
 
   const renderRow = (r: Resource) => {
     const color = KIND_COLOR[r.kind]
-    const domain = extractDomain(r.url)
-    const platform = getPlatformBadge(r.url)
-    const accentColor = platform?.color ?? color
+    const safeUrl = sanitizeHttpUrl(r.url)
+    const domain = extractDomain(safeUrl)
+    const platform = getPlatformBadge(safeUrl)
+    const IconComp = KIND_ICON[r.kind]
 
     return (
       <Card
         key={r.id}
-        sx={{
-          p: 1.25,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1.5,
-          borderRadius: `${COMPONENT.radiusDefault}px`,
-          transition: `all ${COMPONENT.transitionNormal}`,
-          '&:hover': {
-            borderColor: alpha(accentColor, 0.5),
-            transform: 'translateY(-1px)',
-            boxShadow: (t) =>
-              t.palette.mode === 'dark'
-                ? `0 6px 18px -2px rgba(0, 0, 0, 0.45), 0 0 0 1px ${alpha(accentColor, 0.2)}`
-                : `0 4px 14px -2px rgba(15, 23, 42, 0.08), 0 0 0 1px ${alpha(accentColor, 0.15)}`,
-          },
-          '&:hover .res-actions': { opacity: 1, transform: 'translateY(0)' },
-        }}
+        className="group flex items-center gap-3 p-2.5 bg-card border-border hover:border-border/80 hover:shadow-sm transition-all"
       >
-        <Box
-          sx={{
+        <div
+          style={{
             color,
-            bgcolor: alpha(color, 0.12),
-            borderRadius: 1.25,
-            p: 0.75,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-            border: '1px solid',
-            borderColor: alpha(color, 0.2),
-            '& svg': { fontSize: 18 },
+            backgroundColor: `${color}18`,
+            borderColor: `${color}35`,
           }}
+          className="flex items-center justify-center w-8 h-8 rounded-md border shrink-0"
         >
-          {KIND_ICON[r.kind]}
-        </Box>
+          <IconComp className="h-3.5 w-3.5" />
+        </div>
 
-        <Box sx={{ minWidth: 0, flex: { xs: 1, sm: '0 1 240px' } }}>
-          <Stack direction="row" spacing={0.75} alignItems="center">
-            <Typography variant="subtitle2" sx={{ fontWeight: 650 }} noWrap title={r.title}>
+        <div className="min-w-0 flex-1 sm:max-w-xs">
+          <div className="flex items-center gap-1.5">
+            <span className="font-semibold text-xs text-foreground truncate" title={r.title}>
               {r.title}
-            </Typography>
+            </span>
             {platform ? (
-              <Chip
-                size="small"
-                label={platform.name}
-                sx={{
-                  bgcolor: alpha(platform.color, 0.12),
+              <span
+                style={{
                   color: platform.color,
-                  height: 18,
-                  fontSize: '0.6875rem',
-                  fontWeight: 700,
-                  px: 0.25,
+                  backgroundColor: `${platform.color}14`,
+                  borderColor: `${platform.color}35`,
                 }}
-              />
+                className="inline-flex items-center text-[9px] font-bold px-1 rounded border shrink-0"
+              >
+                {platform.name}
+              </span>
             ) : null}
-          </Stack>
+          </div>
           {domain ? (
-            <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: '0.6875rem' }}>
+            <span className="text-[11px] text-muted-foreground truncate block">
               {domain}
-            </Typography>
+            </span>
           ) : null}
-        </Box>
+        </div>
 
-        <Stack direction="row" spacing={0.75} alignItems="center" sx={{ display: { xs: 'none', md: 'flex' }, flexShrink: 0 }}>
-          <Chip
-            size="small"
-            label={RESOURCE_LABEL[r.kind]}
-            sx={{
-              bgcolor: alpha(color, 0.12),
+        <div className="hidden md:flex items-center gap-1.5 shrink-0">
+          <span
+            style={{
               color,
-              border: `1px solid ${alpha(color, 0.25)}`,
-              height: 20,
-              fontSize: '0.6875rem',
-              fontWeight: 600,
+              backgroundColor: `${color}14`,
+              borderColor: `${color}30`,
             }}
-          />
+            className="inline-flex items-center text-[10px] font-semibold px-1.5 py-0.5 rounded border"
+          >
+            {RESOURCE_LABEL[r.kind]}
+          </span>
           {r.workspace ? (
-            <Chip
-              size="small"
-              variant="outlined"
-              label={r.workspace}
-              sx={{ height: 20, fontSize: '0.6875rem', color: 'text.secondary' }}
-            />
+            <Badge variant="outline" className="text-[10px] font-medium text-muted-foreground">
+              {r.workspace}
+            </Badge>
           ) : null}
-        </Stack>
+        </div>
 
         {r.notes ? (
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{
-              display: { xs: 'none', lg: 'block' },
-              flex: 1,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
+          <span className="hidden lg:block flex-1 text-xs text-muted-foreground truncate max-w-md">
             {r.notes}
-          </Typography>
+          </span>
         ) : (
-          <Box sx={{ flex: { xs: 0, lg: 1 } }} />
+          <div className="hidden lg:block flex-1" />
         )}
 
         {r.lastOpenedAt ? (
-          <Typography variant="caption" color="text.disabled" sx={{ display: { xs: 'none', sm: 'block' }, flexShrink: 0 }}>
+          <span className="hidden sm:inline-block text-[11px] text-muted-foreground shrink-0" style={{ fontFamily: mono }}>
             {fmt(r.lastOpenedAt, 'd MMM')}
-          </Typography>
+          </span>
         ) : null}
 
-        <Stack direction="row" spacing={0.5} alignItems="center" sx={{ ml: 'auto', flexShrink: 0 }}>
-          {r.url ? (
+        <div className="flex items-center gap-1 ml-auto shrink-0">
+          {safeUrl ? (
             <>
-              <Tooltip title={copiedId === r.id ? '¡Copiado!' : 'Copiar enlace'}>
-                <IconButton
-                  size="small"
-                  onClick={(e) => handleCopy(e, r.id, r.url)}
-                  sx={{
-                    color: copiedId === r.id ? 'success.main' : 'text.secondary',
-                    bgcolor: copiedId === r.id ? alpha(theme.palette.success.main, 0.12) : 'transparent',
-                    width: 28,
-                    height: 28,
-                    borderRadius: 1.5,
-                  }}
+              <SimpleTooltip content={copiedId === r.id ? '¡Copiado!' : 'Copiar enlace'}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={(e) => handleCopy(e, r.id, safeUrl)}
+                  aria-label="Copiar enlace"
+                  className={`h-7 w-7 rounded-md transition-colors ${
+                    copiedId === r.id
+                      ? 'text-emerald-500 bg-emerald-500/10'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
                 >
-                  {copiedId === r.id ? <CheckIcon sx={{ fontSize: 16 }} /> : <ContentCopyIcon sx={{ fontSize: 15 }} />}
-                </IconButton>
-              </Tooltip>
+                  {copiedId === r.id ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              </SimpleTooltip>
+
               <Button
-                size="small"
-                variant="outlined"
-                component="a"
-                href={r.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                endIcon={<OpenInNewIcon sx={{ fontSize: 14 }} />}
-                onClick={() => updateResource(r.id, { lastOpenedAt: new Date().toISOString() })}
-                sx={{
-                  textTransform: 'none',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  px: 1.25,
-                  py: 0.25,
-                  borderRadius: 1.5,
-                }}
+                variant="outline"
+                size="sm"
+                asChild
+                className="h-7 text-xs font-semibold px-2.5 gap-1 text-foreground hover:border-primary/50"
               >
-                Abrir
+                <a
+                  href={safeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => updateResource(r.id, { lastOpenedAt: new Date().toISOString() })}
+                >
+                  Abrir
+                  <ExternalLink className="h-3 w-3 opacity-70" />
+                </a>
               </Button>
             </>
           ) : null}
 
-          <Tooltip title={r.pinned ? 'Quitar de fijados' : 'Fijar en Hoy'}>
-            <IconButton
-              size="small"
+          <SimpleTooltip content={r.pinned ? 'Quitar de fijados' : 'Fijar en Hoy'}>
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={() => updateResource(r.id, { pinned: !r.pinned })}
-              sx={{
-                color: r.pinned ? 'warning.main' : 'text.disabled',
-                bgcolor: r.pinned ? alpha(theme.palette.warning.main, 0.1) : 'transparent',
-                width: 28,
-                height: 28,
-                borderRadius: 1.5,
-              }}
+              aria-label={r.pinned ? 'Quitar de fijados' : 'Fijar'}
+              className={`h-7 w-7 rounded-md transition-colors ${
+                r.pinned
+                  ? 'text-amber-500 bg-amber-500/10 hover:bg-amber-500/20'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
             >
-              {r.pinned ? <PushPinIcon sx={{ fontSize: 16 }} /> : <PushPinOutlinedIcon sx={{ fontSize: 16 }} />}
-            </IconButton>
-          </Tooltip>
+              <Pin className={`h-3.5 w-3.5 ${r.pinned ? 'fill-amber-500' : ''}`} />
+            </Button>
+          </SimpleTooltip>
 
-          <Stack
-            direction="row"
-            spacing={0.25}
-            className="res-actions"
-            sx={{
-              opacity: { xs: 1, sm: 0 },
-              transform: 'translateY(2px)',
-              transition: 'opacity 180ms ease, transform 180ms ease',
-            }}
-          >
-            <IconButton size="small" onClick={() => startEdit(r)} aria-label={`Editar ${r.title}`} sx={{ width: 28, height: 28, borderRadius: 1.5 }}>
-              <EditIcon sx={{ fontSize: 16 }} />
-            </IconButton>
-            <IconButton
-              size="small"
-              onClick={() => deleteResource(r.id)}
-              aria-label={`Eliminar ${r.title}`}
-              sx={{
-                width: 28,
-                height: 28,
-                borderRadius: 1.5,
-                '&:hover': { color: 'error.main', bgcolor: (t) => alpha(t.palette.error.main, 0.1) },
-              }}
-            >
-              <DeleteIcon sx={{ fontSize: 16 }} />
-            </IconButton>
-          </Stack>
-        </Stack>
+          <div className="flex items-center gap-0.5 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+            <SimpleTooltip content="Editar">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => startEdit(r)}
+                aria-label={`Editar ${r.title}`}
+                className="h-7 w-7 rounded-md text-muted-foreground hover:text-foreground"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+
+            <SimpleTooltip content="Eliminar">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => deleteResource(r.id)}
+                aria-label={`Eliminar ${r.title}`}
+                className="h-7 w-7 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </Button>
+            </SimpleTooltip>
+          </div>
+        </div>
       </Card>
     )
   }
@@ -767,35 +523,24 @@ export function Links() {
         {viewMode === 'list' ? (
           <motion.div
             key="list"
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.18 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16 }}
+            className="space-y-1.5"
           >
-            <Stack spacing={1}>{items.map((r) => renderRow(r))}</Stack>
+            {items.map((r) => renderRow(r))}
           </motion.div>
         ) : (
           <motion.div
             key="grid"
-            initial={{ opacity: 0, scale: 0.98 }}
+            initial={{ opacity: 0, scale: 0.99 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.98 }}
-            transition={{ duration: 0.18 }}
+            exit={{ opacity: 0, scale: 0.99 }}
+            transition={{ duration: 0.16 }}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"
           >
-            <Box
-              sx={{
-                display: 'grid',
-                gap: 2,
-                gridTemplateColumns: {
-                  xs: '1fr',
-                  sm: 'repeat(2, 1fr)',
-                  lg: 'repeat(3, 1fr)',
-                  xl: 'repeat(4, 1fr)',
-                },
-              }}
-            >
-              {items.map((r) => renderCard(r))}
-            </Box>
+            {items.map((r) => renderCard(r))}
           </motion.div>
         )}
       </AnimatePresence>
@@ -803,340 +548,388 @@ export function Links() {
   }
 
   return (
-    <Stack spacing={2.5}>
+    <div className="space-y-4">
       {/* Barra de Filtros y Vistas */}
-      <Card sx={{ p: 1.5 }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
-          <TextField
-            fullWidth
-            placeholder="Buscar enlace, herramienta, proyecto o nota..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon fontSize="small" />
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-          <ToggleButtonGroup
-            size="small"
-            exclusive
-            value={kindFilter}
-            onChange={(_, v) => v && setKindFilter(v as ResourceKind | 'all')}
-            sx={{ flexWrap: 'wrap' }}
-          >
-            <ToggleButton value="all">Todo</ToggleButton>
-            {(Object.keys(RESOURCE_LABEL) as ResourceKind[]).map((k) => (
-              <ToggleButton key={k} value={k}>
-                {RESOURCE_LABEL[k]}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
+      <Card className="p-3">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
+          {/* Búsqueda */}
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar enlace, herramienta, proyecto o nota..."
+              className="pl-9 h-9 text-xs"
+            />
+          </div>
 
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
-            {/* Selector de modo de vista: Cuadricula / Lista */}
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              value={viewMode}
-              onChange={(_, v) => {
-                if (v) {
-                  setViewMode(v as 'grid' | 'list')
-                  localStorage.setItem('links_view_mode', v)
-                }
-              }}
+          {/* Filtro por tipo */}
+          <div className="flex flex-wrap items-center gap-1 p-0.5 rounded-lg border border-border bg-muted/40">
+            <button
+              type="button"
+              onClick={() => setKindFilter('all')}
+              className={`px-2.5 py-1 text-xs rounded-md transition-colors font-medium ${
+                kindFilter === 'all'
+                  ? 'bg-background text-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
             >
-              <ToggleButton value="grid" aria-label="Vista Cuadrícula">
-                <Tooltip title="Vista Cuadrícula">
-                  <GridViewIcon fontSize="small" />
-                </Tooltip>
-              </ToggleButton>
-              <ToggleButton value="list" aria-label="Vista Lista">
-                <Tooltip title="Vista Lista Compacta">
-                  <ViewListIcon fontSize="small" />
-                </Tooltip>
-              </ToggleButton>
-            </ToggleButtonGroup>
+              Todo
+            </button>
+            {(Object.keys(RESOURCE_LABEL) as ResourceKind[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setKindFilter(k)}
+                className={`px-2 py-1 text-xs rounded-md transition-colors font-medium ${
+                  kindFilter === k
+                    ? 'bg-background text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {RESOURCE_LABEL[k]}
+              </button>
+            ))}
+          </div>
 
-            {/* Agrupar por Workspace / Categoria */}
-            <Tooltip title={groupByWorkspace ? 'Ver sin agrupar' : 'Agrupar por categoría o espacio'}>
-              <ToggleButton
-                size="small"
-                value="group"
-                selected={groupByWorkspace}
-                onChange={() => {
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Toggle de Cuadrícula / Lista */}
+            <div className="flex items-center rounded-lg border border-border p-0.5 bg-muted/40">
+              <SimpleTooltip content="Vista Cuadrícula">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('grid')
+                    localStorage.setItem('links_view_mode', 'grid')
+                  }}
+                  aria-label="Vista Cuadrícula"
+                  className={`p-1.5 rounded-md transition-colors ${
+                    viewMode === 'grid'
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+              </SimpleTooltip>
+              <SimpleTooltip content="Vista Lista Compacta">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('list')
+                    localStorage.setItem('links_view_mode', 'list')
+                  }}
+                  aria-label="Vista Lista"
+                  className={`p-1.5 rounded-md transition-colors ${
+                    viewMode === 'list'
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </SimpleTooltip>
+            </div>
+
+            {/* Agrupar por Categoría */}
+            <SimpleTooltip content={groupByWorkspace ? 'Ver sin agrupar' : 'Agrupar por categoría o espacio'}>
+              <Button
+                variant={groupByWorkspace ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => {
                   const next = !groupByWorkspace
                   setGroupByWorkspace(next)
                   localStorage.setItem('links_group_ws', String(next))
                 }}
-                sx={{ px: 1.25 }}
+                className="h-8 gap-1.5 text-xs px-2.5"
               >
-                <WorkspacesIcon fontSize="small" sx={{ mr: { xs: 0, sm: 0.5 } }} />
-                <Typography variant="caption" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                  Categoría
-                </Typography>
-              </ToggleButton>
-            </Tooltip>
+                <Layers className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Categoría</span>
+              </Button>
+            </SimpleTooltip>
 
-            <Button variant="contained" startIcon={<AddIcon />} onClick={startNew} sx={{ flexShrink: 0 }}>
+            {/* Añadir */}
+            <Button onClick={startNew} size="sm" className="h-8 gap-1 text-xs shrink-0 font-medium">
+              <Plus className="h-4 w-4" />
               Añadir
             </Button>
-          </Stack>
-        </Stack>
+          </div>
+        </div>
       </Card>
 
       {/* Cinta de Accesos Rápidos */}
       {quickAccess.length > 0 ? (
-        <Card sx={{ p: 1.25, bgcolor: alpha(theme.palette.background.paper, 0.6) }}>
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ overflowX: 'auto', py: 0.25 }}>
-            <Stack direction="row" alignItems="center" spacing={0.5} sx={{ color: 'warning.main', flexShrink: 0, mr: 0.5 }}>
-              <BoltIcon fontSize="small" />
-              <Typography variant="caption" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+        <Card className="p-2.5 bg-card/60 backdrop-blur-xs">
+          <div className="flex items-center gap-2 overflow-x-auto py-0.5 scrollbar-none">
+            <div className="flex items-center gap-1 text-amber-500 shrink-0 mr-1">
+              <Zap className="h-3.5 w-3.5 fill-amber-500" />
+              <span className="text-[11px] font-bold uppercase tracking-wider">
                 Rápidos
-              </Typography>
-            </Stack>
+              </span>
+            </div>
             {quickAccess.map((r) => {
               const color = KIND_COLOR[r.kind]
+              const IconComp = KIND_ICON[r.kind]
+              const safeUrl = sanitizeHttpUrl(r.url)
+
               return (
-                <Chip
+                <a
                   key={r.id}
-                  size="small"
-                  icon={
-                    <Box sx={{ color, display: 'flex', '& svg': { fontSize: 16 } }}>
-                      {KIND_ICON[r.kind]}
-                    </Box>
-                  }
-                  label={r.title}
-                  clickable
-                  component="a"
-                  href={r.url}
+                  href={safeUrl || undefined}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => updateResource(r.id, { lastOpenedAt: new Date().toISOString() })}
-                  sx={{
-                    bgcolor: alpha(color, 0.08),
-                    borderColor: alpha(color, 0.3),
-                    borderWidth: 1,
-                    borderStyle: 'solid',
-                    fontWeight: 500,
-                    fontSize: '0.75rem',
-                    flexShrink: 0,
-                    '&:hover': { bgcolor: alpha(color, 0.18) },
+                  style={{
+                    backgroundColor: `${color}12`,
+                    borderColor: `${color}35`,
                   }}
-                />
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-medium text-foreground hover:bg-muted/80 transition-colors shrink-0"
+                >
+                  <span style={{ color }}>
+                    <IconComp className="h-3.5 w-3.5" />
+                  </span>
+                  <span>{r.title}</span>
+                </a>
               )
             })}
-          </Stack>
+          </div>
         </Card>
       ) : null}
 
+      {/* Estados Vacíos o Listado */}
       {resources.length === 0 ? (
-        <Card sx={{ borderRadius: `${COMPONENT.radiusDefault}px` }}>
-          <EmptyState
-            icon={<HubIcon fontSize="inherit" />}
-            title="Tu hub de accesos y recursos"
-            description="Guarda aquí los accesos, herramientas y recursos que abres a diario: dashboards, portales corporativos, documentación, notebooks o sistemas clave."
-            action={
-              <Button variant="contained" startIcon={<AddIcon />} onClick={startNew}>
-                Añadir el primero
-              </Button>
-            }
-          />
+        <Card className="p-10 text-center flex flex-col items-center justify-center">
+          <div className="flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 text-primary mb-3">
+            <Share2 className="h-6 w-6" />
+          </div>
+          <h2 className="text-base font-semibold text-foreground">Tu hub de accesos y recursos</h2>
+          <p className="text-sm text-muted-foreground mt-1 max-w-md">
+            Guarda aquí los accesos, herramientas y recursos que abres a diario: dashboards, portales corporativos, documentación, notebooks o sistemas clave.
+          </p>
+          <Button onClick={startNew} className="mt-4 gap-1.5 font-medium" size="sm">
+            <Plus className="h-4 w-4" />
+            Añadir el primero
+          </Button>
         </Card>
       ) : filtered.length === 0 ? (
-        <Card sx={{ borderRadius: `${COMPONENT.radiusDefault}px` }}>
-          <EmptyState
-            icon={<SearchIcon fontSize="inherit" />}
-            title="Sin resultados con estos filtros"
-            description={
-              query
-                ? `No se encontraron recursos que coincidan con "${query}". Intenta ajustar la búsqueda o los filtros.`
-                : 'No se encontraron recursos para la categoría seleccionada.'
-            }
-            action={
-              <Button
-                variant="outlined"
-                startIcon={<SearchIcon />}
-                onClick={() => {
-                  setQuery('')
-                  setKindFilter('all')
-                }}
-              >
-                Limpiar filtros
-              </Button>
-            }
-          />
+        <Card className="p-10 text-center flex flex-col items-center justify-center">
+          <div className="flex items-center justify-center w-12 h-12 rounded-full bg-muted text-muted-foreground mb-3">
+            <Search className="h-6 w-6" />
+          </div>
+          <h2 className="text-base font-semibold text-foreground">Sin resultados con estos filtros</h2>
+          <p className="text-sm text-muted-foreground mt-1 max-w-md">
+            {query
+              ? `No se encontraron recursos que coincidan con "${query}". Intenta ajustar la búsqueda o los filtros.`
+              : 'No se encontraron recursos para la categoría seleccionada.'}
+          </p>
+          <Button
+            variant="outline"
+            onClick={() => {
+              setQuery('')
+              setKindFilter('all')
+            }}
+            className="mt-4 gap-1.5 text-xs"
+            size="sm"
+          >
+            <Search className="h-3.5 w-3.5" />
+            Limpiar filtros
+          </Button>
         </Card>
       ) : (
-        <Box>
-          <SectionTitle>
-            {filtered.length} {filtered.length === 1 ? 'acceso' : 'accesos'}
-          </SectionTitle>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              {filtered.length} {filtered.length === 1 ? 'acceso' : 'accesos'}
+            </span>
+          </div>
 
           {groupByWorkspace && grouped ? (
-            <Stack spacing={3}>
+            <div className="space-y-6">
               {grouped.map(([workspaceName, wsItems]) => (
-                <Box key={workspaceName}>
-                  <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.25 }}>
-                    <WorkspacesIcon fontSize="small" sx={{ color: 'text.secondary' }} />
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                      {workspaceName}
-                    </Typography>
-                    <Chip
-                      size="small"
-                      label={wsItems.length}
-                      sx={{
-                        height: 20,
-                        fontSize: TYPOGRAPHY.label.fontSize,
-                        fontFamily: mono,
-                        fontVariantNumeric: 'tabular-nums',
-                        fontFeatureSettings: '"tnum" 1',
-                        borderRadius: `${COMPONENT.radiusChip}px`,
-                      }}
-                    />
-                  </Stack>
+                <div key={workspaceName} className="space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <Folder className="h-4 w-4 text-muted-foreground" />
+                    <h2 className="text-sm font-bold text-foreground">{workspaceName}</h2>
+                    <Badge variant="secondary" className="font-mono text-xs tabular-nums h-5 px-1.5">
+                      {wsItems.length}
+                    </Badge>
+                  </div>
                   {renderItems(wsItems)}
-                </Box>
+                </div>
               ))}
-            </Stack>
+            </div>
           ) : (
             renderItems(filtered)
           )}
-        </Box>
+        </div>
       )}
 
-      <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>{editing ? 'Editar acceso' : 'Nuevo acceso'}</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={2} sx={{ pt: 0.5 }}>
-            <TextField
-              label="Título"
-              value={draft.title ?? ''}
-              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              autoFocus
-              required
-              fullWidth
-            />
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <TextField
-                select
-                label="Tipo"
-                value={draft.kind ?? 'link'}
-                onChange={(e) => setDraft({ ...draft, kind: e.target.value as ResourceKind })}
-                slotProps={{ select: { displayEmpty: true } }}
-                sx={{ minWidth: 170 }}
-              >
-                {(Object.keys(RESOURCE_LABEL) as ResourceKind[]).map((k) => (
-                  <MenuItem key={k} value={k}>
-                    {RESOURCE_LABEL[k]}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <TextField
-                label="Espacio / Proyecto / Entorno"
-                value={draft.workspace ?? ''}
-                onChange={(e) => setDraft({ ...draft, workspace: e.target.value })}
-                fullWidth
-                placeholder="ej. General, Proyectos, Operaciones, Herramientas..."
+      {/* Modal / Dialog de Añadir / Editar Acceso */}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold">
+              {editing ? 'Editar acceso' : 'Nuevo acceso'}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-3.5 py-2">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-foreground">
+                Título <span className="text-destructive">*</span>
+              </label>
+              <Input
+                placeholder="ej. Portal Corporativo, Looker Studio, Figma..."
+                value={draft.title ?? ''}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                autoFocus
               />
-            </Stack>
+            </div>
 
-            {/* Sugerencias rápidas de Categorías / Espacios */}
-            <Box>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-foreground">Tipo</label>
+                <Select
+                  value={draft.kind ?? 'link'}
+                  onValueChange={(v) => setDraft({ ...draft, kind: v as ResourceKind })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(RESOURCE_LABEL) as ResourceKind[]).map((k) => (
+                      <SelectItem key={k} value={k}>
+                        {RESOURCE_LABEL[k]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-foreground">
+                  Espacio / Proyecto / Entorno
+                </label>
+                <Input
+                  value={draft.workspace ?? ''}
+                  onChange={(e) => setDraft({ ...draft, workspace: e.target.value })}
+                  placeholder="ej. General, Operaciones..."
+                />
+              </div>
+            </div>
+
+            {/* Sugerencias rápidas de categorías */}
+            <div className="space-y-1.5">
+              <span className="text-[11px] text-muted-foreground block">
                 Categorías sugeridas:
-              </Typography>
-              <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', gap: 0.75 }}>
-                {['General', 'Proyectos', 'Operaciones', 'Herramientas', 'Finanzas', 'Documentación', 'Clientes', 'Sistemas'].map((sug) => (
-                  <Chip
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  'General',
+                  'Proyectos',
+                  'Operaciones',
+                  'Herramientas',
+                  'Finanzas',
+                  'Documentación',
+                  'Clientes',
+                  'Sistemas',
+                ].map((sug) => (
+                  <Badge
                     key={sug}
-                    label={sug}
-                    size="small"
-                    variant={draft.workspace === sug ? 'filled' : 'outlined'}
-                    color={draft.workspace === sug ? 'primary' : 'default'}
-                    clickable
+                    variant={draft.workspace === sug ? 'default' : 'outline'}
                     onClick={() => setDraft({ ...draft, workspace: sug })}
-                    sx={{ height: 22, fontSize: '0.7rem' }}
-                  />
+                    className="cursor-pointer text-xs h-6 px-2 hover:bg-primary/20 transition-colors"
+                  >
+                    {sug}
+                  </Badge>
                 ))}
-              </Stack>
-            </Box>
+              </div>
+            </div>
 
-            <TextField
-              label="URL"
-              value={draft.url ?? ''}
-              onChange={(e) => {
-                const val = e.target.value
-                const suggestedKind = detectKindFromUrl(val)
-                if (suggestedKind && (!editing || draft.kind === 'link')) {
-                  setDraft({ ...draft, url: val, kind: suggestedKind })
-                } else {
-                  setDraft({ ...draft, url: val })
-                }
-              }}
-              fullWidth
-              type="url"
-              placeholder="https://..."
-              helperText={
-                draft.url && detectKindFromUrl(draft.url)
-                  ? `Sugerencia: detectado como ${RESOURCE_LABEL[detectKindFromUrl(draft.url)!]}`
-                  : undefined
-              }
-            />
-            <TextField
-              label="Notas y descripción"
-              value={draft.notes ?? ''}
-              onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-              multiline
-              minRows={3}
-              fullWidth
-              placeholder="ej. Atajos, notas de acceso, horario de refresco, credenciales o instrucciones de uso..."
-            />
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-foreground">URL</label>
+              <Input
+                type="url"
+                placeholder="https://..."
+                value={draft.url ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value
+                  const suggestedKind = detectKindFromUrl(val)
+                  if (suggestedKind && (!editing || draft.kind === 'link')) {
+                    setDraft({ ...draft, url: val, kind: suggestedKind })
+                  } else {
+                    setDraft({ ...draft, url: val })
+                  }
+                }}
+              />
+              {draft.url && detectKindFromUrl(draft.url) ? (
+                <span className="text-[11px] text-muted-foreground block">
+                  Sugerencia: detectado como {RESOURCE_LABEL[detectKindFromUrl(draft.url)!]}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-foreground">Notas y descripción</label>
+              <Textarea
+                rows={3}
+                value={draft.notes ?? ''}
+                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                placeholder="ej. Atajos, notas de acceso, horario de refresco, credenciales o instrucciones de uso..."
+                className="text-xs min-h-[70px] resize-y"
+              />
+            </div>
+
             <Button
-              variant={draft.pinned ? 'contained' : 'outlined'}
-              startIcon={draft.pinned ? <PushPinIcon /> : <PushPinOutlinedIcon />}
+              type="button"
+              variant={draft.pinned ? 'secondary' : 'outline'}
+              size="sm"
               onClick={() => setDraft({ ...draft, pinned: !draft.pinned })}
-              color={draft.pinned ? 'warning' : 'inherit'}
-              sx={{ alignSelf: 'flex-start' }}
+              className={`gap-1.5 text-xs ${draft.pinned ? 'text-amber-500 font-semibold' : ''}`}
             >
+              <Pin className={`h-3.5 w-3.5 ${draft.pinned ? 'fill-amber-500' : ''}`} />
               {draft.pinned ? 'Fijado en Hoy' : 'Fijar en Hoy'}
             </Button>
-          </Stack>
+          </div>
+
+          <DialogFooter className="flex sm:justify-between items-center gap-2 pt-2 border-t border-border/50">
+            {editing ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  deleteResource(editing.id)
+                  setOpen(false)
+                }}
+                className="text-destructive hover:bg-destructive/10 gap-1 text-xs"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar
+              </Button>
+            ) : (
+              <div />
+            )}
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setOpen(false)} className="text-xs">
+                Cancelar
+              </Button>
+              <Button
+                size="sm"
+                onClick={save}
+                disabled={!draft.title?.trim()}
+                className="text-xs font-medium"
+              >
+                Guardar
+              </Button>
+            </div>
+          </DialogFooter>
         </DialogContent>
-        <DialogActions sx={{ px: 3, py: 2 }}>
-          {editing ? (
-            <Button
-              color="error"
-              startIcon={<DeleteIcon />}
-              onClick={() => {
-                deleteResource(editing.id)
-                setOpen(false)
-              }}
-            >
-              Eliminar
-            </Button>
-          ) : null}
-          <Box sx={{ flex: 1 }} />
-          <Button color="inherit" onClick={() => setOpen(false)}>
-            Cancelar
-          </Button>
-          <Button variant="contained" onClick={save} disabled={!draft.title?.trim()}>
-            Guardar
-          </Button>
-        </DialogActions>
       </Dialog>
 
-      <Typography variant="caption" color="text.secondary">
+      <p className="text-xs text-muted-foreground">
         Consejo: fija tus 3 o 4 accesos o herramientas principales para tenerlos a mano directamente en tu pantalla{' '}
-        <Box component="span" sx={{ color: theme.palette.primary.main }}>
-          Hoy
-        </Box>{' '}
-        y en la paleta de comandos (Ctrl+K).
-      </Typography>
-    </Stack>
+        <span className="font-semibold text-primary">Hoy</span> y en la paleta de comandos (Ctrl+K).
+      </p>
+    </div>
   )
 }

@@ -1,58 +1,65 @@
-import { useEffect, useMemo, useState } from 'react'
-import { addDays } from 'date-fns'
-import { motion, AnimatePresence, LayoutGroup } from 'motion/react'
-import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
-import Card from '@mui/material/Card'
-import Checkbox from '@mui/material/Checkbox'
-import Chip from '@mui/material/Chip'
-import Collapse from '@mui/material/Collapse'
-import Dialog from '@mui/material/Dialog'
-import DialogActions from '@mui/material/DialogActions'
-import DialogContent from '@mui/material/DialogContent'
-import DialogContentText from '@mui/material/DialogContentText'
-import DialogTitle from '@mui/material/DialogTitle'
-import Divider from '@mui/material/Divider'
-import FormControlLabel from '@mui/material/FormControlLabel'
-import IconButton from '@mui/material/IconButton'
-import InputAdornment from '@mui/material/InputAdornment'
-import Menu from '@mui/material/Menu'
-import MenuItem from '@mui/material/MenuItem'
-import Paper from '@mui/material/Paper'
-import Popover from '@mui/material/Popover'
-import Switch from '@mui/material/Switch'
-import { Stack, Typography } from '@/components/ui'
-import TextField from '@mui/material/TextField'
-import Tooltip from '@mui/material/Tooltip'
-import { alpha, useTheme } from '@mui/material/styles'
-import AddIcon from '@mui/icons-material/Add'
-import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
-import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined'
-import ChecklistIcon from '@mui/icons-material/Checklist'
-import ClearIcon from '@mui/icons-material/Clear'
-import CloseIcon from '@mui/icons-material/Close'
-import ContentCopyIcon from '@mui/icons-material/ContentCopy'
-import DeleteIcon from '@mui/icons-material/DeleteOutlined'
-import EventIcon from '@mui/icons-material/Event'
-import ExpandLessIcon from '@mui/icons-material/ExpandLess'
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
-import FilterListIcon from '@mui/icons-material/FilterList'
-import FlagOutlinedIcon from '@mui/icons-material/FlagOutlined'
-import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
-import SearchIcon from '@mui/icons-material/Search'
-import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
-import TuneIcon from '@mui/icons-material/Tune'
-import ViewHeadlineIcon from '@mui/icons-material/ViewHeadline'
-import ViewStreamIcon from '@mui/icons-material/ViewStream'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { addDays, startOfDay } from 'date-fns'
+import { motion, AnimatePresence } from 'motion/react'
+import {
+  AlignJustify,
+  ArrowDown,
+  ArrowLeftRight,
+  ArrowUp,
+  Calendar,
+  CheckCircle2,
+  CheckSquare,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Flag,
+  Folder,
+  LayoutList,
+  ListChecks,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { Separator } from '@/components/ui/separator'
+import { SimpleTooltip } from '@/components/ui/tooltip'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/bits'
 import { QuickAdd } from '@/components/tasks/QuickAdd'
 import { TaskRow } from '@/components/tasks/TaskRow'
 import { useData, useToast, useUi } from '@/hooks'
 import { isDueToday, isDueWithin, isOverdue } from '@/utils/dates'
 import { fuzzyFilter } from '@/domain/search'
-import { PRIORITY_COLOR, STATUS_COLOR, mono } from '@/theme'
-import { COMPONENT } from '@/theme/design-tokens'
+import { PRIORITY_COLOR, STATUS_COLOR } from '@/theme'
+import { cn } from '@/lib/utils'
 import {
   PRIORITIES,
   PRIORITY_LABEL,
@@ -75,18 +82,14 @@ const MAIN_PRESETS: { id: Preset; label: string }[] = [
 ]
 
 export function Tasks() {
-  const theme = useTheme()
   const notify = useToast()
   const {
     tasks,
     projects,
     projectById,
     updateTask,
-    deleteTask,
     deleteTasks,
-    addTask,
     duplicateTask,
-    toggleDone,
   } = useData()
   const { openTask } = useUi()
 
@@ -125,12 +128,8 @@ export function Tasks() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  // Menús y Popovers
-  const [filterAnchor, setFilterAnchor] = useState<HTMLElement | null>(null)
-  const [bulkDateAnchor, setBulkDateAnchor] = useState<HTMLElement | null>(null)
-  const [bulkPriorityAnchor, setBulkPriorityAnchor] = useState<HTMLElement | null>(null)
-  const [bulkStatusAnchor, setBulkStatusAnchor] = useState<HTMLElement | null>(null)
-  const [bulkProjectAnchor, setBulkProjectAnchor] = useState<HTMLElement | null>(null)
+  // Popover de filtros
+  const [filterOpen, setFilterOpen] = useState(false)
 
   // Secciones colapsadas
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
@@ -313,14 +312,12 @@ export function Tasks() {
       days === null
         ? null
         : (() => {
-            const d = addDays(new Date(), days)
-            d.setHours(9, 0, 0, 0)
+            const d = startOfDay(addDays(new Date(), days))
             return d.toISOString()
           })()
 
     for (const id of selectedIds) updateTask(id, { dueAt })
     notify(`Fecha actualizada en ${selectedIds.size} tareas`, { severity: 'success' })
-    setBulkDateAnchor(null)
     clearSelection()
   }
 
@@ -334,7 +331,6 @@ export function Tasks() {
     notify(`Estado cambiado a ${STATUS_LABEL[status]} en ${selectedIds.size} tareas`, {
       severity: 'success',
     })
-    setBulkStatusAnchor(null)
     clearSelection()
   }
 
@@ -343,14 +339,12 @@ export function Tasks() {
     notify(`Prioridad cambiada a ${PRIORITY_LABEL[priority]} en ${selectedIds.size} tareas`, {
       severity: 'success',
     })
-    setBulkPriorityAnchor(null)
     clearSelection()
   }
 
   const applyBulkProject = (projectId: string | null) => {
     for (const id of selectedIds) updateTask(id, { projectId })
     notify(`Proyecto asignado en ${selectedIds.size} tareas`, { severity: 'success' })
-    setBulkProjectAnchor(null)
     clearSelection()
   }
 
@@ -395,24 +389,6 @@ export function Tasks() {
     if (preset === 'curso' || preset === 'sinfecha') {
       setPreset('todas')
     }
-  }
-
-  const hasActiveFilters = Boolean(
-    query.trim() ||
-      projectFilter ||
-      tagFilter ||
-      priorityFilter ||
-      preset !== 'todas' ||
-      showDone ||
-      groupBy !== 'proyecto' ||
-      sortBy !== 'fecha' ||
-      sortOrder !== 'asc',
-  )
-
-  const clearFilters = () => {
-    setQuery('')
-    setPreset('todas')
-    resetSecondaryFilters()
   }
 
   // Chips para filtros secundarios activos
@@ -509,83 +485,38 @@ export function Tasks() {
   ])
 
   return (
-    <Stack spacing={2} sx={{ pb: selectedIds.size > 0 ? 8 : 2 }}>
+    <div className={cn("flex flex-col gap-4", selectedIds.size > 0 ? "pb-24" : "pb-6")}>
       {/* Captura Rápida al inicio */}
       <QuickAdd defaultProjectId={projectFilter || null} />
 
       {/* Tira de Comandos de Tareas */}
-      <Card
-        sx={{
-          p: 1.5,
-          borderRadius: 2,
-          border: '1px solid',
-          borderColor: 'divider',
-          bgcolor: 'background.paper',
-        }}
-      >
-        <Stack spacing={1.5}>
+      <Card className="p-4 border-border bg-card">
+        <div className="flex flex-col gap-3">
           {/* Fila 1: Buscador + Presets segmentados + Acciones */}
-          <Stack
-            direction={{ xs: 'column', md: 'row' }}
-            spacing={1.5}
-            alignItems={{ xs: 'stretch', md: 'center' }}
-            justifyContent="space-between"
-          >
+          <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
             {/* Buscador reactivo instantáneo */}
-            <TextField
-              size="small"
-              placeholder="Buscar por título, notas o #etiqueta..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              slotProps={{
-                input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <SearchIcon fontSize="small" sx={{ color: 'text.secondary' }} />
-                    </InputAdornment>
-                  ),
-                  endAdornment: query ? (
-                    <InputAdornment position="end">
-                      <IconButton
-                        size="small"
-                        onClick={() => setQuery('')}
-                        aria-label="Limpiar búsqueda"
-                      >
-                        <ClearIcon fontSize="small" />
-                      </IconButton>
-                    </InputAdornment>
-                  ) : null,
-                },
-              }}
-              sx={{
-                flex: { md: '1 1 240px' },
-                maxWidth: { md: 360 },
-                minWidth: { md: 200 },
-                '& .MuiOutlinedInput-root': {
-                  borderRadius: 1.5,
-                  height: 36,
-                },
-              }}
-            />
+            <div className="relative flex-1 min-w-[200px] max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar por título, notas o #etiqueta..."
+                className="pl-9 pr-8 h-9 text-sm"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Limpiar búsqueda"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              ) : null}
+            </div>
 
             {/* Presets Segmentados (Todas, Hoy, Próximas, Vencidas) */}
-            <Box
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                p: 0.375,
-                borderRadius: 2,
-                bgcolor:
-                  theme.palette.mode === 'dark'
-                    ? alpha(theme.palette.common.white, 0.05)
-                    : alpha(theme.palette.common.black, 0.04),
-                border: '1px solid',
-                borderColor: 'divider',
-                overflowX: 'auto',
-                maxWidth: '100%',
-                flexShrink: 0,
-              }}
-            >
+            <div className="inline-flex items-center p-1 rounded-lg bg-muted/60 border border-border overflow-x-auto max-w-full shrink-0">
               {MAIN_PRESETS.map((p) => {
                 const active = preset === p.id
                 const count = presetCounts[p.id]
@@ -594,602 +525,428 @@ export function Tasks() {
                   p.id === 'hoy' && presetCounts.vencidas > 0 && !active
 
                 return (
-                  <Button
+                  <button
                     key={p.id}
-                    size="small"
+                    type="button"
                     onClick={() => setPreset(p.id)}
-                    sx={{
-                      borderRadius: 1.5,
-                      px: { xs: 1.25, sm: 1.5 },
-                      py: 0.5,
-                      height: 30,
-                      fontSize: '0.8125rem',
-                      fontWeight: active ? 600 : 500,
-                      whiteSpace: 'nowrap',
-                      minWidth: 'auto',
-                      textTransform: 'none',
-                      bgcolor: active ? 'background.paper' : 'transparent',
-                      color: active ? 'text.primary' : 'text.secondary',
-                      boxShadow: active
-                        ? theme.palette.mode === 'dark'
-                          ? '0 1px 4px rgba(0,0,0,0.4)'
-                          : '0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04)'
-                        : 'none',
-                      '&:hover': {
-                        bgcolor: active
-                          ? 'background.paper'
-                          : alpha(theme.palette.text.primary, 0.04),
-                        color: 'text.primary',
-                      },
-                      transition: 'all 0.15s ease',
-                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium transition-all whitespace-nowrap",
+                      active
+                        ? "bg-background text-foreground shadow-sm font-semibold"
+                        : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+                    )}
                   >
                     <span>{p.label}</span>
-                    <Box
-                      component="span"
-                      sx={{
-                        ml: 0.75,
-                        px: 0.75,
-                        py: 0.125,
-                        borderRadius: 999,
-                        fontSize: '0.6875rem',
-                        fontWeight: 700,
-                        lineHeight: 1.3,
-                        bgcolor: isOverdueTab
-                          ? alpha(theme.palette.error.main, active ? 0.9 : 0.15)
+                    <span
+                      className={cn(
+                        "ml-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold leading-none",
+                        isOverdueTab
+                          ? active
+                            ? "bg-destructive text-destructive-foreground"
+                            : "bg-destructive/15 text-destructive"
                           : isTodayWithOverdue
-                            ? alpha(theme.palette.warning.main, 0.15)
+                            ? "bg-amber-500/15 text-amber-500"
                             : active
-                              ? alpha(theme.palette.primary.main, 0.12)
-                              : alpha(theme.palette.text.primary, 0.06),
-                        color: isOverdueTab
-                          ? (active ? '#fff' : 'error.main')
-                          : isTodayWithOverdue
-                            ? 'warning.main'
-                            : active
-                              ? 'primary.main'
-                              : 'text.secondary',
-                      }}
+                              ? "bg-primary/10 text-primary"
+                              : "bg-muted text-muted-foreground"
+                      )}
                     >
                       {count}
-                    </Box>
-                  </Button>
+                    </span>
+                  </button>
                 )
               })}
-            </Box>
+            </div>
 
             {/* Acciones Secundarias: Densidad, Selección y Filtros Popover */}
-            <Stack
-              direction="row"
-              spacing={1}
-              alignItems="center"
-              justifyContent={{ xs: 'flex-end', md: 'flex-start' }}
-              sx={{ flexShrink: 0 }}
-            >
+            <div className="flex items-center gap-2 justify-end md:justify-start shrink-0">
               {/* Densidad */}
-              <Tooltip title={dense ? 'Cambiar a vista cómoda' : 'Cambiar a vista compacta'}>
-                <IconButton
-                  size="small"
+              <SimpleTooltip content={dense ? 'Cambiar a vista cómoda' : 'Cambiar a vista compacta'}>
+                <Button
+                  variant={dense ? 'secondary' : 'outline'}
+                  size="icon"
                   onClick={() => setDense((v) => !v)}
-                  sx={{
-                    border: '1px solid',
-                    borderColor: dense ? 'primary.main' : 'divider',
-                    borderRadius: 1.5,
-                    p: 0.75,
-                    height: 36,
-                    width: 36,
-                    bgcolor: dense ? alpha(theme.palette.primary.main, 0.08) : 'transparent',
-                  }}
+                  className="h-9 w-9 shrink-0"
                   aria-label="Alternar densidad de vista"
                 >
                   {dense ? (
-                    <ViewStreamIcon fontSize="small" color="primary" />
+                    <AlignJustify className="h-4 w-4 text-primary" />
                   ) : (
-                    <ViewHeadlineIcon fontSize="small" />
+                    <LayoutList className="h-4 w-4" />
                   )}
-                </IconButton>
-              </Tooltip>
+                </Button>
+              </SimpleTooltip>
 
               {/* Modo Selección */}
               <Button
-                size="small"
-                variant={selectionMode ? 'contained' : 'outlined'}
-                color={selectionMode ? 'primary' : 'inherit'}
-                startIcon={<ChecklistIcon fontSize="small" />}
+                variant={selectionMode ? 'default' : 'outline'}
+                size="sm"
                 onClick={() => {
                   setSelectionMode((v) => !v)
                   if (selectionMode) clearSelection()
                 }}
-                sx={{
-                  borderRadius: 1.5,
-                  height: 36,
-                  borderColor: selectionMode ? undefined : 'divider',
-                  textTransform: 'none',
-                  fontSize: '0.8125rem',
-                  fontWeight: selectionMode ? 600 : 500,
-                  px: 1.25,
-                }}
+                className="h-9 text-xs gap-1.5 font-medium"
               >
+                <CheckSquare className="h-4 w-4" />
                 {selectionMode ? 'Seleccionando' : 'Seleccionar'}
               </Button>
 
               {/* Botón Filtros con Badge de activos */}
-              <Button
-                size="small"
-                variant={activeSecondaryFilterCount > 0 ? 'contained' : 'outlined'}
-                color={activeSecondaryFilterCount > 0 ? 'primary' : 'inherit'}
-                startIcon={<TuneIcon fontSize="small" />}
-                onClick={(e) => setFilterAnchor(e.currentTarget)}
-                sx={{
-                  borderRadius: 1.5,
-                  height: 36,
-                  borderColor: activeSecondaryFilterCount > 0 ? undefined : 'divider',
-                  textTransform: 'none',
-                  fontSize: '0.8125rem',
-                  fontWeight: activeSecondaryFilterCount > 0 ? 600 : 500,
-                  px: 1.5,
-                }}
-                endIcon={
-                  activeSecondaryFilterCount > 0 ? (
-                    <Box
-                      component="span"
-                      sx={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        bgcolor: 'rgba(255,255,255,0.25)',
-                        color: '#fff',
-                        borderRadius: 999,
-                        px: 0.6,
-                        py: 0.1,
-                        fontSize: '0.6875rem',
-                        fontWeight: 700,
-                        minWidth: 18,
-                        height: 18,
-                      }}
-                    >
-                      {activeSecondaryFilterCount}
-                    </Box>
-                  ) : null
-                }
-              >
-                Filtros
-              </Button>
-            </Stack>
-          </Stack>
+              <Popover open={filterOpen} onOpenChange={setFilterOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant={activeSecondaryFilterCount > 0 ? 'default' : 'outline'}
+                    size="sm"
+                    className="h-9 text-xs gap-1.5 font-medium"
+                  >
+                    <SlidersHorizontal className="h-4 w-4" />
+                    <span>Filtros</span>
+                    {activeSecondaryFilterCount > 0 ? (
+                      <span className="ml-1 inline-flex items-center justify-center bg-white/20 text-white rounded-full px-1.5 py-0.5 text-[10px] font-bold min-w-4 h-4 leading-none">
+                        {activeSecondaryFilterCount}
+                      </span>
+                    ) : null}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-80 sm:w-96 p-4 border-border bg-card origin-[var(--radix-popover-content-transform-origin)]">
+                  <div className="flex flex-col gap-4">
+                    {/* Cabecera del Popover */}
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-sm font-semibold">Filtros y visualización</h4>
+                      <div className="flex items-center gap-1">
+                        {activeSecondaryFilterCount > 0 && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={resetSecondaryFilters}
+                            className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground"
+                          >
+                            Restablecer
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setFilterOpen(false)}
+                          aria-label="Cerrar filtros"
+                          className="h-7 w-7"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <Separator />
+
+                    {/* Agrupar y Ordenar */}
+                    <div className="flex flex-col gap-3">
+                      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                        Estructura
+                      </span>
+
+                      <div>
+                        <label htmlFor="tasks-group-by" className="text-xs font-medium text-muted-foreground block mb-1">
+                          Agrupar por
+                        </label>
+                        <Select value={groupBy} onValueChange={(v) => setGroupBy(v as GroupBy)}>
+                          <SelectTrigger id="tasks-group-by">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="ninguno">Sin agrupar</SelectItem>
+                            <SelectItem value="proyecto">Proyecto</SelectItem>
+                            <SelectItem value="estado">Estado</SelectItem>
+                            <SelectItem value="prioridad">Prioridad</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="flex items-end gap-2">
+                        <div className="flex-1">
+                          <label htmlFor="tasks-sort-by" className="text-xs font-medium text-muted-foreground block mb-1">
+                            Ordenar por
+                          </label>
+                          <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortBy)}>
+                            <SelectTrigger id="tasks-sort-by">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="fecha">Vencimiento</SelectItem>
+                              <SelectItem value="prioridad">Prioridad</SelectItem>
+                              <SelectItem value="creacion">Creación</SelectItem>
+                              <SelectItem value="alfabetico">Nombre (A-Z)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <SimpleTooltip
+                          content={
+                            sortOrder === 'asc'
+                              ? 'Orden ascendente (clic para descendente)'
+                              : 'Orden descendente (clic para ascendente)'
+                          }
+                        >
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={toggleSortOrder}
+                            className="h-9 w-9 shrink-0"
+                            aria-label="Alternar dirección de orden"
+                          >
+                            <motion.div
+                              animate={{ rotate: sortOrder === 'asc' ? 0 : 180 }}
+                              transition={{ type: 'spring', stiffness: 350, damping: 22 }}
+                            >
+                              <ArrowUp className="h-4 w-4" />
+                            </motion.div>
+                          </Button>
+                        </SimpleTooltip>
+                      </div>
+                    </div>
+
+                    <Separator />
+
+                    {/* Filtros específicos */}
+                    <div className="flex flex-col gap-3">
+                      <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                        Criterios de filtrado
+                      </span>
+
+                      <div>
+                        <label htmlFor="tasks-project-filter" className="text-xs font-medium text-muted-foreground block mb-1">
+                          Proyecto
+                        </label>
+                        <Select
+                          value={projectFilter || '__all__'}
+                          onValueChange={(v) => setProjectFilter(v === '__all__' ? '' : v)}
+                        >
+                          <SelectTrigger id="tasks-project-filter">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__all__">Todos los proyectos</SelectItem>
+                            {projects.map((p) => (
+                              <SelectItem key={p.id} value={p.id}>
+                                {p.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div>
+                        <label htmlFor="tasks-priority-filter" className="text-xs font-medium text-muted-foreground block mb-1">
+                          Prioridad
+                        </label>
+                        <Select
+                          value={priorityFilter || '__all__'}
+                          onValueChange={(v) => setPriorityFilter(v === '__all__' ? '' : (v as Priority))}
+                        >
+                          <SelectTrigger id="tasks-priority-filter">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="__all__">Todas las prioridades</SelectItem>
+                            {PRIORITIES.map((p) => (
+                              <SelectItem key={p} value={p}>
+                                {PRIORITY_LABEL[p]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {/* Vistas adicionales */}
+                      <div>
+                        <span className="text-xs font-medium text-muted-foreground block mb-1.5">
+                          Vistas adicionales
+                        </span>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPreset((v) => (v === 'curso' ? 'todas' : 'curso'))}
+                            className={cn(
+                              "text-xs px-2.5 py-1 rounded-full border transition-colors",
+                              preset === 'curso'
+                                ? "bg-primary text-primary-foreground border-transparent font-medium"
+                                : "bg-transparent text-muted-foreground border-border hover:bg-muted"
+                            )}
+                          >
+                            En curso ({presetCounts.curso})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPreset((v) => (v === 'sinfecha' ? 'todas' : 'sinfecha'))}
+                            className={cn(
+                              "text-xs px-2.5 py-1 rounded-full border transition-colors",
+                              preset === 'sinfecha'
+                                ? "bg-primary text-primary-foreground border-transparent font-medium"
+                                : "bg-transparent text-muted-foreground border-border hover:bg-muted"
+                            )}
+                          >
+                            Sin fecha ({presetCounts.sinfecha})
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <Switch
+                          id="show-completed-tasks"
+                          checked={showDone}
+                          onCheckedChange={setShowDone}
+                        />
+                        <label
+                          htmlFor="show-completed-tasks"
+                          className="text-sm font-medium cursor-pointer"
+                        >
+                          Mostrar tareas completadas
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Etiquetas */}
+                    {allTags.length > 0 && (
+                      <>
+                        <Separator />
+                        <div className="flex flex-col gap-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                              Etiquetas ({allTags.length})
+                            </span>
+                            {tagFilter && (
+                              <button
+                                type="button"
+                                onClick={() => setTagFilter('')}
+                                className="text-xs font-semibold text-primary hover:underline"
+                              >
+                                Quitar filtro
+                              </button>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-1.5 rounded-md border border-border bg-muted/20">
+                            {allTags.map((tag) => (
+                              <button
+                                key={tag}
+                                type="button"
+                                onClick={() => setTagFilter(tagFilter === tag ? '' : tag)}
+                                className={cn(
+                                  "text-xs px-2 py-0.5 rounded-full border font-mono transition-colors",
+                                  tagFilter === tag
+                                    ? "bg-primary text-primary-foreground border-transparent font-medium"
+                                    : "bg-transparent text-muted-foreground border-border hover:bg-muted"
+                                )}
+                              >
+                                #{tag}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {/* Pie del Popover */}
+                    <div className="pt-2 flex items-center justify-between border-t border-border">
+                      <span className="text-xs text-muted-foreground">
+                        Mostrando <strong className="text-foreground">{filtered.length}</strong> tareas
+                      </span>
+                      <Button
+                        size="sm"
+                        onClick={() => setFilterOpen(false)}
+                        className="text-xs h-8 px-3"
+                      >
+                        Listo
+                      </Button>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
+          </div>
 
           {/* Fila Opcional: Chips de filtros secundarios activos */}
           {activeFilterChips.length > 0 && (
-            <Stack
-              direction="row"
-              spacing={1}
-              alignItems="center"
-              sx={{
-                flexWrap: 'wrap',
-                gap: 0.75,
-                pt: 1,
-                borderTop: '1px solid',
-                borderColor: 'divider',
-              }}
-            >
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+            <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border">
+              <span className="text-xs font-semibold text-muted-foreground mr-1">
                 Filtros activos:
-              </Typography>
+              </span>
               {activeFilterChips.map((chip) => (
-                <Chip
+                <Badge
                   key={chip.id}
-                  size="small"
-                  label={chip.label}
-                  onDelete={chip.onDelete}
-                  sx={{ height: 24, fontSize: '0.75rem' }}
-                />
+                  variant="secondary"
+                  className="gap-1 text-xs py-0.5 px-2 font-normal"
+                >
+                  <span>{chip.label}</span>
+                  <button
+                    type="button"
+                    onClick={chip.onDelete}
+                    className="text-muted-foreground hover:text-foreground"
+                    aria-label={`Quitar filtro ${chip.label}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
               ))}
               <Button
-                size="small"
-                color="inherit"
+                variant="ghost"
+                size="sm"
                 onClick={resetSecondaryFilters}
-                sx={{
-                  fontSize: '0.75rem',
-                  py: 0.25,
-                  px: 1,
-                  minWidth: 'auto',
-                  textTransform: 'none',
-                  color: 'text.secondary',
-                  '&:hover': { color: 'error.main' },
-                }}
+                className="h-6 px-2 text-xs text-muted-foreground hover:text-destructive"
               >
                 Limpiar filtros
               </Button>
-              <Box sx={{ flex: 1 }} />
-              <Typography variant="caption" color="text.secondary">
-                Mostrando <strong>{filtered.length}</strong> tareas
-              </Typography>
-            </Stack>
+              <div className="flex-1" />
+              <span className="text-xs text-muted-foreground">
+                Mostrando <strong className="text-foreground">{filtered.length}</strong> tareas
+              </span>
+            </div>
           )}
-        </Stack>
+        </div>
       </Card>
 
-      {/* Popover de Filtros y Configuración de Vista */}
-      <Popover
-        open={Boolean(filterAnchor)}
-        anchorEl={filterAnchor}
-        onClose={() => setFilterAnchor(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{
-          paper: {
-            sx: {
-              width: 380,
-              maxWidth: '92vw',
-              p: 2.5,
-              borderRadius: 2.5,
-              mt: 1,
-              boxShadow:
-                theme.palette.mode === 'dark'
-                  ? '0 12px 36px rgba(0,0,0,0.65)'
-                  : '0 12px 36px rgba(0,0,0,0.12)',
-              border: '1px solid',
-              borderColor: 'divider',
-            },
-          },
-        }}
-      >
-        <Stack spacing={2}>
-          {/* Cabecera del Popover */}
-          <Stack direction="row" alignItems="center" justifyContent="space-between">
-            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-              Filtros y visualización
-            </Typography>
-            <Stack direction="row" spacing={0.5} alignItems="center">
-              {activeSecondaryFilterCount > 0 && (
-                <Button
-                  size="small"
-                  color="inherit"
-                  onClick={resetSecondaryFilters}
-                  sx={{ fontSize: '0.75rem', textTransform: 'none', py: 0.25 }}
-                >
-                  Restablecer
-                </Button>
-              )}
-              <IconButton
-                size="small"
-                onClick={() => setFilterAnchor(null)}
-                aria-label="Cerrar filtros"
-              >
-                <CloseIcon fontSize="small" />
-              </IconButton>
-            </Stack>
-          </Stack>
-
-          <Divider />
-
-          {/* Agrupar y Ordenar */}
-          <Stack spacing={1.5}>
-            <Typography
-              variant="caption"
-              sx={{
-                fontWeight: 700,
-                color: 'text.secondary',
-                textTransform: 'uppercase',
-                letterSpacing: 0.5,
-              }}
-            >
-              Estructura
-            </Typography>
-
-            <TextField
-              select
-              fullWidth
-              size="small"
-              label="Agrupar por"
-              value={groupBy}
-              onChange={(e) => setGroupBy(e.target.value as GroupBy)}
-            >
-              <MenuItem value="ninguno">Sin agrupar</MenuItem>
-              <MenuItem value="proyecto">Proyecto</MenuItem>
-              <MenuItem value="estado">Estado</MenuItem>
-              <MenuItem value="prioridad">Prioridad</MenuItem>
-            </TextField>
-
-            <Stack direction="row" spacing={1} alignItems="center">
-              <TextField
-                select
-                fullWidth
-                size="small"
-                label="Ordenar por"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortBy)}
-              >
-                <MenuItem value="fecha">Vencimiento</MenuItem>
-                <MenuItem value="prioridad">Prioridad</MenuItem>
-                <MenuItem value="creacion">Creación</MenuItem>
-                <MenuItem value="alfabetico">Nombre (A-Z)</MenuItem>
-              </TextField>
-
-              <Tooltip
-                title={
-                  sortOrder === 'asc'
-                    ? 'Orden ascendente (clic para descendente)'
-                    : 'Orden descendente (clic para ascendente)'
-                }
-              >
-                <IconButton
-                  size="small"
-                  onClick={toggleSortOrder}
-                  sx={{
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    borderRadius: 1.5,
-                    p: 0.75,
-                    height: 40,
-                    width: 40,
-                  }}
-                  aria-label="Alternar dirección de orden"
-                >
-                  <motion.div
-                    animate={{ rotate: sortOrder === 'asc' ? 0 : 180 }}
-                    transition={{ type: 'spring', stiffness: 350, damping: 22 }}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <ArrowUpwardIcon fontSize="small" />
-                  </motion.div>
-                </IconButton>
-              </Tooltip>
-            </Stack>
-          </Stack>
-
-          <Divider />
-
-          {/* Filtros específicos */}
-          <Stack spacing={1.5}>
-            <Typography
-              variant="caption"
-              sx={{
-                fontWeight: 700,
-                color: 'text.secondary',
-                textTransform: 'uppercase',
-                letterSpacing: 0.5,
-              }}
-            >
-              Criterios de filtrado
-            </Typography>
-
-            <TextField
-              select
-              fullWidth
-              size="small"
-              label="Proyecto"
-              value={projectFilter}
-              onChange={(e) => setProjectFilter(e.target.value)}
-              slotProps={{ select: { displayEmpty: true } }}
-            >
-              <MenuItem value="">Todos los proyectos</MenuItem>
-              {projects.map((p) => (
-                <MenuItem key={p.id} value={p.id}>
-                  <Box
-                    component="span"
-                    sx={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '2px',
-                      bgcolor: p.color,
-                      display: 'inline-block',
-                      mr: 1,
-                    }}
-                  />
-                  {p.name}
-                </MenuItem>
-              ))}
-            </TextField>
-
-            <TextField
-              select
-              fullWidth
-              size="small"
-              label="Prioridad"
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value as Priority | '')}
-              slotProps={{ select: { displayEmpty: true } }}
-            >
-              <MenuItem value="">Todas las prioridades</MenuItem>
-              {PRIORITIES.map((p) => (
-                <MenuItem key={p} value={p}>
-                  <Box
-                    component="span"
-                    sx={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
-                      bgcolor: PRIORITY_COLOR[p],
-                      display: 'inline-block',
-                      mr: 1,
-                    }}
-                  />
-                  {PRIORITY_LABEL[p]}
-                </MenuItem>
-              ))}
-            </TextField>
-
-            {/* Vistas adicionales */}
-            <Box>
-              <Typography
-                variant="caption"
-                sx={{ color: 'text.secondary', display: 'block', mb: 0.75 }}
-              >
-                Vistas adicionales
-              </Typography>
-              <Stack direction="row" spacing={1}>
-                <Chip
-                  size="small"
-                  label={`En curso (${presetCounts.curso})`}
-                  variant={preset === 'curso' ? 'filled' : 'outlined'}
-                  color={preset === 'curso' ? 'primary' : 'default'}
-                  onClick={() => setPreset((v) => (v === 'curso' ? 'todas' : 'curso'))}
-                  sx={{ cursor: 'pointer', height: 26, fontSize: '0.75rem' }}
-                />
-                <Chip
-                  size="small"
-                  label={`Sin fecha (${presetCounts.sinfecha})`}
-                  variant={preset === 'sinfecha' ? 'filled' : 'outlined'}
-                  color={preset === 'sinfecha' ? 'primary' : 'default'}
-                  onClick={() => setPreset((v) => (v === 'sinfecha' ? 'todas' : 'sinfecha'))}
-                  sx={{ cursor: 'pointer', height: 26, fontSize: '0.75rem' }}
-                />
-              </Stack>
-            </Box>
-
-            <FormControlLabel
-              control={
-                <Switch
-                  size="small"
-                  checked={showDone}
-                  onChange={(e) => setShowDone(e.target.checked)}
-                />
-              }
-              label={<Typography variant="body2">Mostrar tareas completadas</Typography>}
-              sx={{ ml: -0.5 }}
-            />
-          </Stack>
-
-          {/* Etiquetas */}
-          {allTags.length > 0 && (
-            <>
-              <Divider />
-              <Box>
-                <Stack
-                  direction="row"
-                  alignItems="center"
-                  justifyContent="space-between"
-                  sx={{ mb: 1 }}
-                >
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontWeight: 700,
-                      color: 'text.secondary',
-                      textTransform: 'uppercase',
-                      letterSpacing: 0.5,
-                    }}
-                  >
-                    Etiquetas ({allTags.length})
-                  </Typography>
-                  {tagFilter && (
-                    <Typography
-                      variant="caption"
-                      onClick={() => setTagFilter('')}
-                      sx={{ cursor: 'pointer', color: 'primary.main', fontWeight: 600 }}
-                    >
-                      Quitar filtro
-                    </Typography>
-                  )}
-                </Stack>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: 0.75,
-                    maxHeight: 120,
-                    overflowY: 'auto',
-                    p: 0.75,
-                    borderRadius: 1.5,
-                    bgcolor:
-                      theme.palette.mode === 'dark'
-                        ? alpha(theme.palette.common.white, 0.03)
-                        : alpha(theme.palette.common.black, 0.02),
-                    border: '1px solid',
-                    borderColor: 'divider',
-                  }}
-                >
-                  {allTags.map((tag) => (
-                    <Chip
-                      key={tag}
-                      size="small"
-                      label={'#' + tag}
-                      variant={tagFilter === tag ? 'filled' : 'outlined'}
-                      color={tagFilter === tag ? 'primary' : 'default'}
-                      onClick={() => setTagFilter(tagFilter === tag ? '' : tag)}
-                      sx={{ cursor: 'pointer', height: 24, fontSize: '0.75rem' }}
-                    />
-                  ))}
-                </Box>
-              </Box>
-            </>
-          )}
-
-          {/* Pie del Popover */}
-          <Box
-            sx={{
-              pt: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              borderTop: '1px solid',
-              borderColor: 'divider',
-            }}
-          >
-            <Typography variant="caption" color="text.secondary">
-              Mostrando <strong>{filtered.length}</strong> tareas
-            </Typography>
-            <Button
-              size="small"
-              variant="contained"
-              onClick={() => setFilterAnchor(null)}
-              sx={{ borderRadius: 1.5, px: 2, textTransform: 'none' }}
-            >
-              Listo
-            </Button>
-          </Box>
-        </Stack>
-      </Popover>
-
       {/* Lista Principal de Tareas */}
-      <Card sx={{ borderRadius: `${COMPONENT.radiusCard}px` }}>
+      <Card className="rounded-xl border border-border bg-card overflow-hidden">
         {filtered.length === 0 ? (
           <EmptyState
-            icon={<ChecklistIcon fontSize="inherit" />}
+            icon={<ListChecks className="h-10 w-10 text-muted-foreground" />}
             title="Sin tareas que mostrar"
             description="No hay tareas que coincidan con estos filtros. Cambia el preset o añade una nueva arriba."
             action={
               activeSecondaryFilterCount > 0 ? (
-                <Button size="small" variant="outlined" onClick={resetSecondaryFilters}>
+                <Button size="sm" variant="outline" onClick={resetSecondaryFilters}>
                   Limpiar filtros
                 </Button>
               ) : undefined
             }
           />
         ) : (
-          <Box sx={{ p: 1.5 }}>
+          <div className="p-3">
             {/* Header de Selección masiva en la lista */}
             {selectionMode ? (
-              <Stack
-                direction="row"
-                alignItems="center"
-                justifyContent="space-between"
-                sx={{ px: 1, pb: 1, mb: 1, borderBottom: '1px solid', borderColor: 'divider' }}
-              >
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      size="small"
-                      checked={selectedIds.size > 0 && selectedIds.size === filtered.length}
-                      indeterminate={selectedIds.size > 0 && selectedIds.size < filtered.length}
-                      onChange={toggleSelectAll}
-                    />
-                  }
-                  label={
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                      Seleccionar todas ({selectedIds.size}/{filtered.length})
-                    </Typography>
-                  }
-                />
-                <Button size="small" color="inherit" onClick={clearSelection}>
+              <div className="flex items-center justify-between px-2 pb-2 mb-2 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="select-all-tasks"
+                    checked={
+                      selectedIds.size > 0 && selectedIds.size === filtered.length
+                        ? true
+                        : selectedIds.size > 0
+                          ? 'indeterminate'
+                          : false
+                    }
+                    onCheckedChange={toggleSelectAll}
+                    className="rounded-[4px]"
+                  />
+                  <label
+                    htmlFor="select-all-tasks"
+                    className="text-sm font-semibold cursor-pointer select-none"
+                  >
+                    Seleccionar todas ({selectedIds.size}/{filtered.length})
+                  </label>
+                </div>
+                <Button variant="ghost" size="sm" onClick={clearSelection} className="h-7 text-xs">
                   Cancelar
                 </Button>
-              </Stack>
+              </div>
             ) : null}
 
             {/* Grupos colapsables con progreso estilo Things 3 */}
@@ -1198,56 +955,43 @@ export function Tasks() {
               const groupDoneCount = g.items.filter((t) => t.completedAt).length
 
               return (
-                <Box key={g.key} sx={{ mb: gi === groups.length - 1 ? 0 : 2 }}>
+                <div key={g.key} className={gi === groups.length - 1 ? 'mb-0' : 'mb-4'}>
                   {groupBy !== 'ninguno' ? (
-                    <Stack
-                      direction="row"
-                      alignItems="center"
-                      spacing={1}
+                    <div
                       onClick={() => toggleGroupCollapse(g.key)}
-                      sx={{
-                        px: 1,
-                        py: 0.75,
-                        borderRadius: 1.5,
-                        cursor: 'pointer',
-                        userSelect: 'none',
-                        '&:hover': { bgcolor: 'action.hover' },
-                      }}
+                      className="flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer select-none hover:bg-muted/50 transition-colors"
                     >
-                      <IconButton size="small" sx={{ p: 0.25 }}>
+                      <button
+                        type="button"
+                        aria-label={`${isCollapsed ? 'Expandir' : 'Colapsar'} grupo ${g.label}`}
+                        className="p-0.5 rounded text-muted-foreground hover:text-foreground"
+                      >
                         {isCollapsed ? (
-                          <ExpandMoreIcon fontSize="small" />
+                          <ChevronRight className="h-4 w-4" />
                         ) : (
-                          <ExpandLessIcon fontSize="small" />
+                          <ChevronDown className="h-4 w-4" />
                         )}
-                      </IconButton>
+                      </button>
 
                       {g.color ? (
-                        <Box
-                          sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: g.color }}
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: g.color }}
                         />
                       ) : null}
 
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                        {g.label}
-                      </Typography>
+                      <span className="font-semibold text-sm">{g.label}</span>
 
-                      <Typography
-                        sx={{
-                          fontFamily: mono,
-                          fontSize: '0.75rem',
-                          color: 'text.secondary',
-                        }}
-                      >
+                      <span className="font-mono text-xs text-muted-foreground">
                         ({groupDoneCount}/{g.items.length})
-                      </Typography>
+                      </span>
 
-                      <Box sx={{ flex: 1 }} />
+                      <div className="flex-1" />
 
                       {/* Botón rápido "+ Añadir en este grupo" */}
                       <Button
-                        size="small"
-                        startIcon={<AddIcon fontSize="small" />}
+                        variant="ghost"
+                        size="sm"
                         onClick={(e) => {
                           e.stopPropagation()
                           setQuickAddGroup({
@@ -1263,16 +1007,17 @@ export function Tasks() {
                                 : (priorityFilter || 'medium'),
                           })
                         }}
-                        sx={{ fontSize: '0.75rem', py: 0.25, px: 1 }}
+                        className="h-7 text-xs gap-1 px-2 text-muted-foreground hover:text-foreground"
                       >
+                        <Plus className="h-3.5 w-3.5" />
                         Añadir aquí
                       </Button>
-                    </Stack>
+                    </div>
                   ) : null}
 
                   {/* Formulario rápido para este grupo con clasificación completa */}
                   {quickAddGroup?.key === g.key ? (
-                    <Box sx={{ my: 1.5 }}>
+                    <div className="my-2">
                       <QuickAdd
                         autoFocus
                         defaultStatus={quickAddGroup.status}
@@ -1282,16 +1027,17 @@ export function Tasks() {
                         onCreated={() => setQuickAddGroup(null)}
                         onCancel={() => setQuickAddGroup(null)}
                       />
-                    </Box>
+                    </div>
                   ) : null}
 
                   {/* Filas de tareas del grupo */}
-                  <Collapse in={!isCollapsed}>
-                    <Stack spacing={0.25} sx={{ mt: groupBy !== 'ninguno' ? 0.5 : 0 }}>
+                  {!isCollapsed && (
+                    <div className={cn("flex flex-col gap-0.5 w-full min-w-0", groupBy !== 'ninguno' ? "mt-1" : "mt-0")}>
                       <AnimatePresence mode="popLayout" initial={false}>
                         {g.items.map((t) => (
                           <motion.div
                             key={t.id}
+                            className="w-full min-w-0"
                             layout="position"
                             initial={{ opacity: 0, y: -6 }}
                             animate={{ opacity: 1, y: 0 }}
@@ -1310,12 +1056,12 @@ export function Tasks() {
                           </motion.div>
                         ))}
                       </AnimatePresence>
-                    </Stack>
-                  </Collapse>
-                </Box>
+                    </div>
+                  )}
+                </div>
               )
             })}
-          </Box>
+          </div>
         )}
       </Card>
 
@@ -1327,215 +1073,171 @@ export function Tasks() {
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 60, opacity: 0, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-            style={{
-              position: 'fixed',
-              bottom: 24,
-              left: '50%',
-              transform: 'translateX(-50%)',
-              zIndex: 1300,
-              maxWidth: '92vw',
-            }}
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[92vw]"
           >
-            <Paper
-              elevation={0}
-              sx={{
-                px: 2,
-                py: 1,
-                borderRadius: `${COMPONENT.radiusCard}px`,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                bgcolor: (t) =>
-                  t.palette.mode === 'dark' ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-                backdropFilter: COMPONENT.backdropBlur,
-                boxShadow: (t) =>
-                  t.palette.mode === 'dark' ? COMPONENT.shadowDark.float : COMPONENT.shadowLight.float,
-                border: '1px solid',
-                borderColor: 'divider',
-                flexWrap: 'wrap',
-              }}
-            >
-              <Chip
-                size="small"
-                color="primary"
-                label={`${selectedIds.size} seleccionadas`}
-                sx={{
-                  fontFamily: mono,
-                  fontVariantNumeric: 'tabular-nums',
-                  fontFeatureSettings: '"tnum" 1',
-                  fontWeight: 600,
-                  borderRadius: `${COMPONENT.radiusChip}px`,
-                }}
-              />
+            <div className="flex items-center gap-2 px-3 py-2 rounded-xl border border-border bg-card/95 backdrop-blur-md shadow-2xl flex-wrap">
+              <Badge variant="default" className="font-mono text-xs">
+                {selectedIds.size} seleccionadas
+              </Badge>
 
-              <Divider orientation="vertical" flexItem sx={{ my: 0.5 }} />
+              <Separator orientation="vertical" className="h-6" />
 
               {/* Completar */}
-              <Tooltip title="Completar seleccionadas">
+              <SimpleTooltip content="Completar seleccionadas">
                 <Button
-                  size="small"
-                  variant="outlined"
-                  color="success"
-                  startIcon={<CheckCircleOutlineIcon />}
+                  size="sm"
+                  variant="outline"
                   onClick={applyBulkComplete}
-                  sx={{ borderRadius: `${COMPONENT.radiusButton}px` }}
+                  className="h-8 gap-1.5 text-xs text-emerald-600 border-emerald-600/30 hover:bg-emerald-600/10 hover:text-emerald-700"
                 >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
                   Completar
                 </Button>
-              </Tooltip>
+              </SimpleTooltip>
 
               {/* Replanificar */}
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                startIcon={<EventIcon />}
-                onClick={(e) => setBulkDateAnchor(e.currentTarget)}
-                sx={{ borderRadius: `${COMPONENT.radiusButton}px` }}
-              >
-                Fecha
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
+                    <Calendar className="h-3.5 w-3.5" />
+                    Fecha
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem onClick={() => applyBulkSnooze(0)}>Mover a Hoy</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => applyBulkSnooze(1)}>Mover a Mañana</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => applyBulkSnooze(7)}>Mover a Próxima semana</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => applyBulkSnooze(null)}>Quitar fecha</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               {/* Prioridad */}
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                startIcon={<FlagOutlinedIcon />}
-                onClick={(e) => setBulkPriorityAnchor(e.currentTarget)}
-                sx={{ borderRadius: `${COMPONENT.radiusButton}px` }}
-              >
-                Prioridad
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
+                    <Flag className="h-3.5 w-3.5" />
+                    Prioridad
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  {PRIORITIES.map((p) => (
+                    <DropdownMenuItem key={p} onClick={() => applyBulkPriority(p)}>
+                      <span
+                        className="w-2 h-2 rounded-full mr-2 shrink-0"
+                        style={{ backgroundColor: PRIORITY_COLOR[p] }}
+                      />
+                      {PRIORITY_LABEL[p]}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               {/* Estado */}
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                startIcon={<SwapHorizIcon />}
-                onClick={(e) => setBulkStatusAnchor(e.currentTarget)}
-                sx={{ borderRadius: `${COMPONENT.radiusButton}px` }}
-              >
-                Estado
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
+                    <ArrowLeftRight className="h-3.5 w-3.5" />
+                    Estado
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  {STATUSES.map((s) => (
+                    <DropdownMenuItem key={s} onClick={() => applyBulkStatus(s)}>
+                      <span
+                        className="w-2 h-2 rounded-full mr-2 shrink-0"
+                        style={{ backgroundColor: STATUS_COLOR[s] }}
+                      />
+                      {STATUS_LABEL[s]}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               {/* Proyecto */}
-              <Button
-                size="small"
-                variant="outlined"
-                color="inherit"
-                startIcon={<FolderOutlinedIcon />}
-                onClick={(e) => setBulkProjectAnchor(e.currentTarget)}
-                sx={{ borderRadius: `${COMPONENT.radiusButton}px` }}
-              >
-                Proyecto
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
+                    <Folder className="h-3.5 w-3.5" />
+                    Proyecto
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem onClick={() => applyBulkProject(null)}>Sin proyecto</DropdownMenuItem>
+                  {projects.map((p) => (
+                    <DropdownMenuItem key={p.id} onClick={() => applyBulkProject(p.id)}>
+                      <span
+                        className="w-2 h-2 rounded-sm mr-2 shrink-0"
+                        style={{ backgroundColor: p.color }}
+                      />
+                      {p.name}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               {/* Duplicar */}
-              <Tooltip title="Duplicar seleccionadas">
-                <IconButton size="small" onClick={applyBulkDuplicate}>
-                  <ContentCopyIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
+              <SimpleTooltip content="Duplicar seleccionadas">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                  aria-label="Duplicar seleccionadas"
+                  onClick={applyBulkDuplicate}
+                >
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </SimpleTooltip>
 
               {/* Eliminar */}
-              <Tooltip title="Eliminar seleccionadas">
-                <IconButton size="small" color="error" onClick={() => setConfirmDelete(true)}>
-                  <DeleteIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
+              <SimpleTooltip content="Eliminar seleccionadas">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  aria-label="Eliminar seleccionadas"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </SimpleTooltip>
 
-              <Divider orientation="vertical" flexItem sx={{ my: 0.5 }} />
+              <Separator orientation="vertical" className="h-6" />
 
               {/* Cancelar selección */}
-              <IconButton size="small" onClick={clearSelection} aria-label="Cancelar selección">
-                <CloseIcon fontSize="small" />
-              </IconButton>
-            </Paper>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={clearSelection}
+                aria-label="Cancelar selección"
+                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Menú masivo de Fecha */}
-      <Menu
-        anchorEl={bulkDateAnchor}
-        open={Boolean(bulkDateAnchor)}
-        onClose={() => setBulkDateAnchor(null)}
-      >
-        <MenuItem onClick={() => applyBulkSnooze(0)}>Mover a Hoy</MenuItem>
-        <MenuItem onClick={() => applyBulkSnooze(1)}>Mover a Mañana</MenuItem>
-        <MenuItem onClick={() => applyBulkSnooze(7)}>Mover a Próxima semana</MenuItem>
-        <MenuItem onClick={() => applyBulkSnooze(null)}>Quitar fecha</MenuItem>
-      </Menu>
-
-      {/* Menú masivo de Prioridad */}
-      <Menu
-        anchorEl={bulkPriorityAnchor}
-        open={Boolean(bulkPriorityAnchor)}
-        onClose={() => setBulkPriorityAnchor(null)}
-      >
-        {PRIORITIES.map((p) => (
-          <MenuItem key={p} onClick={() => applyBulkPriority(p)}>
-            <Box
-              sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: PRIORITY_COLOR[p], mr: 1 }}
-            />
-            {PRIORITY_LABEL[p]}
-          </MenuItem>
-        ))}
-      </Menu>
-
-      {/* Menú masivo de Estado */}
-      <Menu
-        anchorEl={bulkStatusAnchor}
-        open={Boolean(bulkStatusAnchor)}
-        onClose={() => setBulkStatusAnchor(null)}
-      >
-        {STATUSES.map((s) => (
-          <MenuItem key={s} onClick={() => applyBulkStatus(s)}>
-            <Box
-              sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: STATUS_COLOR[s], mr: 1 }}
-            />
-            {STATUS_LABEL[s]}
-          </MenuItem>
-        ))}
-      </Menu>
-
-      {/* Menú masivo de Proyecto */}
-      <Menu
-        anchorEl={bulkProjectAnchor}
-        open={Boolean(bulkProjectAnchor)}
-        onClose={() => setBulkProjectAnchor(null)}
-      >
-        <MenuItem onClick={() => applyBulkProject(null)}>Sin proyecto</MenuItem>
-        {projects.map((p) => (
-          <MenuItem key={p.id} onClick={() => applyBulkProject(p.id)}>
-            <Box
-              sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: p.color, mr: 1 }}
-            />
-            {p.name}
-          </MenuItem>
-        ))}
-      </Menu>
-
       {/* Diálogo de confirmación para eliminar seleccionadas */}
-      <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)}>
-        <DialogTitle>Eliminar tareas seleccionadas</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            Se eliminarán las {selectedIds.size} tareas seleccionadas. Esta acción no se puede
-            deshacer fácilmente.
-          </DialogContentText>
+      <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Eliminar tareas seleccionadas</DialogTitle>
+            <DialogDescription>
+              Se eliminarán las {selectedIds.size} tareas seleccionadas. Esta acción no se puede
+              deshacer fácilmente.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setConfirmDelete(false)}>
+              Cancelar
+            </Button>
+            <Button variant="destructive" onClick={deleteSelected}>
+              Sí, eliminar {selectedIds.size} tareas
+            </Button>
+          </DialogFooter>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button color="inherit" onClick={() => setConfirmDelete(false)}>
-            Cancelar
-          </Button>
-          <Button color="error" variant="contained" onClick={deleteSelected}>
-            Sí, eliminar {selectedIds.size} tareas
-          </Button>
-        </DialogActions>
       </Dialog>
-    </Stack>
+    </div>
   )
 }

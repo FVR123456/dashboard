@@ -657,7 +657,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCore({
       <ChartProvider value={contextValue}>
         <div
           aria-label="Gráfico interactivo de series temporales"
-          className="relative outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
+          className="relative outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded"
           onKeyDown={interactionHandlers.onKeyDown}
           role="region"
           tabIndex={0}

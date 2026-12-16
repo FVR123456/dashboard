@@ -1,8 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import Alert from '@mui/material/Alert'
-import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
+import { CheckCircle2, AlertTriangle, Info, XCircle, X } from 'lucide-react'
 
 type Severity = 'success' | 'info' | 'warning' | 'error'
 
@@ -50,20 +48,31 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => notify, [notify])
 
+  const severityConfig = {
+    success: {
+      bg: 'bg-emerald-600 text-white dark:bg-emerald-700',
+      icon: <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />,
+    },
+    info: {
+      bg: 'bg-sky-600 text-white dark:bg-sky-700',
+      icon: <Info className="w-4 h-4 shrink-0 text-white" />,
+    },
+    warning: {
+      bg: 'bg-amber-600 text-white dark:bg-amber-700',
+      icon: <AlertTriangle className="w-4 h-4 shrink-0 text-white" />,
+    },
+    error: {
+      bg: 'bg-rose-600 text-white dark:bg-rose-700',
+      icon: <XCircle className="w-4 h-4 shrink-0 text-white" />,
+    },
+  }
+
+  const currentConfig = severityConfig[toast?.severity ?? 'success']
+
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <Box
-        sx={{
-          position: 'fixed',
-          bottom: 28,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 1400,
-          pointerEvents: 'none',
-          maxWidth: '92vw',
-        }}
-      >
+      <div className="fixed bottom-7 left-1/2 -translate-x-1/2 z-[1400] pointer-events-none max-w-[92vw]">
         <AnimatePresence mode="wait">
           {toast && (
             <motion.div
@@ -80,46 +89,38 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   setToast(null)
                 }
               }}
-              style={{ pointerEvents: 'auto', cursor: 'grab' }}
+              className="pointer-events-auto cursor-grab"
             >
-              <Alert
-                severity={toast.severity ?? 'success'}
-                variant="filled"
-                onClose={() => setToast(null)}
-                sx={{
-                  alignItems: 'center',
-                  boxShadow: (t) =>
-                    t.palette.mode === 'dark'
-                      ? '0 12px 36px rgba(0, 0, 0, 0.65)'
-                      : '0 8px 30px rgba(0, 0, 0, 0.2)',
-                  borderRadius: 2,
-                  px: 2,
-                  py: 1,
-                  fontSize: '0.875rem',
-                  fontWeight: 500,
-                }}
-                action={
-                  toast.onAction ? (
-                    <Button
-                      color="inherit"
-                      size="small"
-                      onClick={() => {
-                        toast.onAction?.()
-                        setToast(null)
-                      }}
-                      sx={{ fontWeight: 700, ml: 1, textTransform: 'none' }}
-                    >
-                      {toast.actionLabel ?? 'Deshacer'}
-                    </Button>
-                  ) : undefined
-                }
+              <div
+                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-2xl text-sm font-medium ${currentConfig.bg}`}
               >
-                {toast.message}
-              </Alert>
+                {currentConfig.icon}
+                <span className="leading-snug">{toast.message}</span>
+                {toast.onAction && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toast.onAction?.()
+                      setToast(null)
+                    }}
+                    className="ml-2 px-2 py-0.5 text-xs font-bold rounded bg-white/20 hover:bg-white/30 transition-colors"
+                  >
+                    {toast.actionLabel ?? 'Deshacer'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setToast(null)}
+                  className="ml-1 p-1 hover:bg-white/20 rounded-md transition-colors text-white/80 hover:text-white"
+                  aria-label="Cerrar notificación"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
-      </Box>
+      </div>
     </ToastContext.Provider>
   )
 }

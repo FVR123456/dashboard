@@ -18,57 +18,70 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
-import Card from '@mui/material/Card'
-import Chip from '@mui/material/Chip'
-import Dialog from '@mui/material/Dialog'
-import DialogActions from '@mui/material/DialogActions'
-import DialogContent from '@mui/material/DialogContent'
-import DialogContentText from '@mui/material/DialogContentText'
-import DialogTitle from '@mui/material/DialogTitle'
-import Divider from '@mui/material/Divider'
-import IconButton from '@mui/material/IconButton'
-import InputAdornment from '@mui/material/InputAdornment'
-import ListItemIcon from '@mui/material/ListItemIcon'
-import ListItemText from '@mui/material/ListItemText'
-import Menu from '@mui/material/Menu'
-import MenuItem from '@mui/material/MenuItem'
-import Paper from '@mui/material/Paper'
-import { Stack, Typography } from '@/components/ui'
-import TextField from '@mui/material/TextField'
-import Tooltip from '@mui/material/Tooltip'
-import { alpha, useTheme } from '@mui/material/styles'
-import AddIcon from '@mui/icons-material/Add'
-import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined'
-import CheckIcon from '@mui/icons-material/Check'
-import ClearIcon from '@mui/icons-material/Clear'
-import CloseIcon from '@mui/icons-material/Close'
-import DeleteSweepIcon from '@mui/icons-material/DeleteSweep'
-import ExpandLessIcon from '@mui/icons-material/ExpandLess'
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
-import FilterListIcon from '@mui/icons-material/FilterList'
-import FlagIcon from '@mui/icons-material/Flag'
-import FolderOffOutlinedIcon from '@mui/icons-material/FolderOffOutlined'
-import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
-import MoreVertIcon from '@mui/icons-material/MoreVert'
-import SearchIcon from '@mui/icons-material/Search'
-import SortIcon from '@mui/icons-material/Sort'
-import SpeedIcon from '@mui/icons-material/Speed'
-import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
-import ViewHeadlineIcon from '@mui/icons-material/ViewHeadline'
-import ViewStreamIcon from '@mui/icons-material/ViewStream'
-import WarningAmberIcon from '@mui/icons-material/WarningAmber'
+import {
+  Plus,
+  Calendar,
+  Check,
+  X,
+  Trash2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Filter,
+  Flag,
+  Folder,
+  FolderX,
+  MoreVertical,
+  Search,
+  ArrowUpDown,
+  Gauge,
+  ArrowLeftRight,
+  AlignJustify,
+  Rows,
+  AlertTriangle,
+} from 'lucide-react'
 import { addDays, format } from 'date-fns'
 import { es } from 'date-fns/locale'
+import { Card } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { SimpleTooltip } from '@/components/ui/tooltip'
 import { TaskCard } from '@/components/tasks/TaskCard'
-import { EmptyState, Kbd } from '@/components/ui/bits'
+import { EmptyState } from '@/components/ui/bits'
 import { useData, useUi } from '@/hooks'
 import { useWipLimits } from '@/domain/settings'
 import { useLabelsMode } from '@/domain/cardMeta'
 import { dueLabel, isDueToday, isDueWithin, isOverdue } from '@/utils/dates'
 import { fuzzyFilter } from '@/domain/search'
-import { COMPONENT, PRIORITY_COLOR, PRIORITY_TEXT_TOKEN, STATUS_COLOR, mono } from '@/theme'
+import { PRIORITY_COLOR, STATUS_COLOR } from '@/theme'
+import { cn } from '@/lib/utils'
 import {
   PRIORITIES,
   PRIORITY_LABEL,
@@ -111,7 +124,6 @@ function Column({
   swimlaneKey,
   tasks,
   subtaskSummary,
-  onDeleteTask,
   onDeleteTasks,
   onAddCard,
   onSortColumn,
@@ -121,7 +133,6 @@ function Column({
   defaultProjectId,
   defaultPriority,
 }: ColumnProps) {
-  const theme = useTheme()
   const { openTask } = useUi()
   const { projects, deleteTasks } = useData()
   const droppableId = swimlaneKey ? `col:${status}:${swimlaneKey}` : `col:${status}`
@@ -131,10 +142,7 @@ function Column({
   const wipLimit = wipLimits[status]
   const overWip = wipLimit !== undefined && tasks.length >= wipLimit
 
-  // Modales y menús
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
-  const [sortAnchor, setSortAnchor] = useState<HTMLElement | null>(null)
-  const [moveAllAnchor, setMoveAllAnchor] = useState<HTMLElement | null>(null)
+  // Modales
   const [confirmCleanup, setConfirmCleanup] = useState(false)
   const [wipDialogOpen, setWipDialogOpen] = useState(false)
   const [wipInputValue, setWipInputValue] = useState<string>(wipLimit ? String(wipLimit) : '')
@@ -146,11 +154,7 @@ function Column({
   const [cardPriority, setCardPriority] = useState<Priority | undefined>(undefined)
   const [cardDueAt, setCardDueAt] = useState<string | null | undefined>(undefined)
 
-  const [cardProjAnchor, setCardProjAnchor] = useState<HTMLElement | null>(null)
-  const [cardPrioAnchor, setCardPrioAnchor] = useState<HTMLElement | null>(null)
-  const [cardDateAnchor, setCardDateAnchor] = useState<HTMLElement | null>(null)
-
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
 
   const effectiveCardProjId =
     cardProjectId !== undefined
@@ -212,441 +216,239 @@ function Column({
 
   if (isCollapsed) {
     return (
-      <Box
+      <div
         ref={setNodeRef}
         onClick={onToggleCollapse}
-        sx={{
-          border: '1px solid',
-          width: 48,
-          minWidth: 48,
-          flexShrink: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          py: 1.5,
-          cursor: 'pointer',
-          bgcolor: isOver
-            ? alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.16 : 0.08)
-            : theme.palette.mode === 'dark'
-              ? alpha(theme.palette.background.paper, 0.45)
-              : 'rgba(241, 245, 249, 0.65)',
-          borderColor: isOver ? 'primary.main' : overWip ? 'warning.main' : 'divider',
-          boxShadow: isOver
-            ? `0 0 0 1px ${theme.palette.primary.main}, 0 4px 20px ${alpha(theme.palette.primary.main, 0.22)}`
-            : 'none',
-          borderRadius: `${COMPONENT.radiusCard}px`,
-          transition: `all ${COMPONENT.transitionNormal}`,
-          height: '100%',
-          minHeight: 0,
-          '&:hover': {
-            borderColor: 'primary.main',
-            bgcolor: (t) =>
-              t.palette.mode === 'dark'
-                ? alpha(t.palette.primary.main, 0.1)
-                : alpha(t.palette.primary.main, 0.05),
-          },
-          userSelect: 'none',
-        }}
+        className={cn(
+          'w-12 shrink-0 flex flex-col items-center py-3 cursor-pointer rounded-xl border select-none transition-all duration-150 h-full min-h-0',
+          isOver
+            ? 'bg-primary/10 border-primary ring-1 ring-primary'
+            : 'bg-muted/40 hover:bg-muted/70 border-border',
+          overWip && 'border-amber-500/50',
+        )}
       >
-        <Tooltip title={`Expandir columna ${STATUS_LABEL[status]}`}>
-          <IconButton
-            size="small"
+        <SimpleTooltip content={`Expandir columna ${STATUS_LABEL[status]}`}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 mb-2 text-muted-foreground"
             onClick={(e) => {
               e.stopPropagation()
               onToggleCollapse?.()
             }}
-            sx={{ mb: 1.5, width: 28, height: 28 }}
+            aria-label={`Expandir columna ${STATUS_LABEL[status]}`}
           >
-            <ExpandMoreIcon sx={{ transform: 'rotate(-90deg)', fontSize: 18 }} />
-          </IconButton>
-        </Tooltip>
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </SimpleTooltip>
 
-        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: color, mb: 1, boxShadow: `0 0 6px ${alpha(color, 0.5)}` }} />
+        <div
+          className="w-2 h-2 rounded-full mb-2 shadow-sm"
+          style={{ backgroundColor: color }}
+        />
 
-        <Box
-          sx={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            px: 0.75,
-            py: 0.2,
-            borderRadius: `${COMPONENT.radiusChip}px`,
-            fontFamily: mono,
-            fontVariantNumeric: 'tabular-nums',
-            fontFeatureSettings: '"tnum" 1',
-            fontSize: '0.6875rem',
-            fontWeight: 600,
-            mb: 2,
-            bgcolor: overWip ? alpha(theme.palette.warning.main, 0.16) : alpha(theme.palette.text.primary, 0.07),
-            color: overWip ? 'warning.main' : 'text.secondary',
-            border: '1px solid',
-            borderColor: overWip ? alpha(theme.palette.warning.main, 0.4) : 'transparent',
-          }}
+        <div
+          className={cn(
+            'px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold mb-3 border',
+            overWip
+              ? 'bg-amber-500/10 text-amber-600 border-amber-500/30'
+              : 'bg-muted text-muted-foreground border-transparent',
+          )}
         >
           {tasks.length}
-        </Box>
+        </div>
 
         {overdueCount > 0 ? (
-          <Tooltip title={`${overdueCount} vencidas`}>
-            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'error.main', mb: 1.5 }} />
-          </Tooltip>
+          <SimpleTooltip content={`${overdueCount} vencidas`}>
+            <div className="w-1.5 h-1.5 rounded-full bg-destructive mb-2" />
+          </SimpleTooltip>
         ) : null}
 
-        <Typography
-          variant="subtitle2"
-          sx={{
-            writingMode: 'vertical-rl',
-            transform: 'rotate(180deg)',
-            fontWeight: 650,
-            letterSpacing: '0.04em',
-            fontSize: '0.8125rem',
-            color: 'text.secondary',
-            mt: 'auto',
-            mb: 'auto',
-          }}
-        >
+        <span className="[writing-mode:vertical-rl] rotate-180 font-semibold tracking-wider text-xs text-muted-foreground my-auto">
           {STATUS_LABEL[status]}
-        </Typography>
-      </Box>
+        </span>
+      </div>
     )
   }
 
   return (
-    <Box
+    <div
       ref={setNodeRef}
-      sx={{
-        border: '1px solid',
-        flex: { xs: '0 0 280px', md: '1 1 0' },
-        minWidth: { xs: 260, md: 190, lg: 210 },
-        maxWidth: { xs: 320, md: 'none' },
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        minHeight: 0,
-        bgcolor: isOver
-          ? (t) => (t.palette.mode === 'dark' ? alpha(t.palette.primary.main, 0.12) : alpha(t.palette.primary.main, 0.06))
-          : (t) => (t.palette.mode === 'dark' ? alpha(t.palette.background.paper, 0.45) : 'rgba(241, 245, 249, 0.65)'),
-        borderColor: isOver ? 'primary.main' : overWip ? 'warning.main' : 'divider',
-        boxShadow: isOver
-          ? (t) =>
-              t.palette.mode === 'dark'
-                ? `0 0 0 1px ${t.palette.primary.main}, 0 8px 24px ${alpha(t.palette.primary.main, 0.28)}`
-                : `0 0 0 1px ${t.palette.primary.main}, 0 8px 20px ${alpha(t.palette.primary.main, 0.16)}`
-          : 'none',
-        borderRadius: `${COMPONENT.radiusCard}px`,
-        transition: `all ${COMPONENT.transitionNormal}`,
-        overflow: 'hidden',
-      }}
+      className={cn(
+        'flex flex-col h-full min-h-0 w-[280px] md:w-auto md:flex-1 shrink-0 md:shrink rounded-xl border bg-muted/20 overflow-hidden transition-all duration-150',
+        isOver
+          ? 'bg-primary/10 border-primary ring-1 ring-primary'
+          : 'border-border',
+        overWip && 'border-amber-500/50',
+      )}
     >
-      {/* Cabecera de la columna con estilo Linear / Jira */}
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={1}
-        sx={{
-          px: 1.5,
-          py: 1.25,
-          borderBottom: '1px solid',
-          borderColor: 'divider',
-          borderTopLeftRadius: 'inherit',
-          borderTopRightRadius: 'inherit',
-          bgcolor: (t) =>
-            t.palette.mode === 'dark'
-              ? alpha(t.palette.common.black, 0.12)
-              : alpha(t.palette.common.white, 0.4),
-        }}
-      >
-        <Box
-          sx={{
-            width: 8,
-            height: 8,
-            borderRadius: '50%',
-            bgcolor: color,
-            boxShadow: `0 0 8px ${alpha(color, 0.5)}`,
-            flexShrink: 0,
-          }}
+      {/* Cabecera de la columna */}
+      <div className="flex items-center gap-1.5 px-3 py-2.5 border-b border-border bg-card/40 shrink-0">
+        <div
+          className="w-2 h-2 rounded-full shadow-sm shrink-0"
+          style={{ backgroundColor: color }}
         />
-        <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 650, fontSize: '0.8125rem' }}>
+        <h4 className="text-xs font-semibold text-foreground tracking-tight">
           {STATUS_LABEL[status]}
-        </Typography>
+        </h4>
 
-        {/* Clean Count Badge */}
-        <Box
-          sx={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            px: 0.85,
-            py: 0.15,
-            borderRadius: `${COMPONENT.radiusChip}px`,
-            fontFamily: mono,
-            fontVariantNumeric: 'tabular-nums',
-            fontFeatureSettings: '"tnum" 1',
-            fontSize: '0.72rem',
-            fontWeight: 600,
-            lineHeight: 1.4,
-            bgcolor: overWip
-              ? alpha(theme.palette.warning.main, 0.14)
-              : alpha(theme.palette.text.primary, 0.06),
-            color: overWip ? 'warning.main' : 'text.secondary',
-            border: '1px solid',
-            borderColor: overWip
-              ? alpha(theme.palette.warning.main, 0.35)
-              : 'transparent',
-            transition: 'all 160ms ease',
-          }}
+        {/* Contador de tarjetas */}
+        <span
+          className={cn(
+            'px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold leading-none border',
+            overWip
+              ? 'bg-amber-500/10 text-amber-600 border-amber-500/35'
+              : 'bg-muted/80 text-muted-foreground border-transparent',
+          )}
         >
           {wipLimit !== undefined ? `${tasks.length}/${wipLimit}` : tasks.length}
-        </Box>
+        </span>
 
         {/* Sleek WIP limit warning */}
         {overWip ? (
-          <Tooltip title={`Límite de trabajo en curso alcanzado (${tasks.length}/${wipLimit})`}>
-            <Chip
-              size="small"
-              icon={<WarningAmberIcon sx={{ fontSize: '13px !important' }} />}
-              label="WIP"
-              color="warning"
-              variant="outlined"
-              sx={{
-                height: 19,
-                fontSize: '0.6875rem',
-                fontWeight: 700,
-                letterSpacing: '0.03em',
-                borderRadius: `${COMPONENT.radiusChip}px`,
-                '& .MuiChip-label': { px: 0.6 },
-                '& .MuiChip-icon': { ml: '5px' },
-                bgcolor: alpha(theme.palette.warning.main, 0.08),
-              }}
-            />
-          </Tooltip>
+          <SimpleTooltip content={`Límite de trabajo en curso alcanzado (${tasks.length}/${wipLimit})`}>
+            <Badge
+              variant="outline"
+              className="border-amber-500/40 text-amber-600 bg-amber-500/10 text-[10px] gap-1 px-1.5 py-0 h-4 font-bold"
+            >
+              <AlertTriangle className="h-3 w-3" />
+              WIP
+            </Badge>
+          </SimpleTooltip>
         ) : null}
 
         {overdueCount > 0 ? (
-          <Tooltip title={`${overdueCount} ${overdueCount === 1 ? 'tarea vencida' : 'tareas vencidas'}`}>
-            <Chip
-              size="small"
-              variant="outlined"
-              label={overdueCount}
-              sx={{
-                height: 19,
-                fontSize: '0.6875rem',
-                fontFamily: mono,
-                fontVariantNumeric: 'tabular-nums',
-                fontFeatureSettings: '"tnum" 1',
-                fontWeight: 600,
-                borderRadius: `${COMPONENT.radiusChip}px`,
-                borderColor: alpha(theme.palette.error.main, 0.4),
-                bgcolor: alpha(theme.palette.error.main, 0.08),
-                color: (t) => (t.palette.mode === 'dark' ? t.palette.error.light : t.palette.error.dark),
-                '& .MuiChip-label': { px: 0.75 },
-              }}
-            />
-          </Tooltip>
+          <SimpleTooltip content={`${overdueCount} ${overdueCount === 1 ? 'tarea vencida' : 'tareas vencidas'}`}>
+            <Badge
+              variant="outline"
+              className="border-destructive/40 text-destructive bg-destructive/10 text-[10px] font-mono h-4 px-1.5"
+            >
+              {overdueCount}
+            </Badge>
+          </SimpleTooltip>
         ) : null}
 
-        <Box sx={{ flex: 1 }} />
+        <div className="flex-1" />
 
         {/* Añadir tarjeta en esta columna */}
-        <Tooltip title="Añadir tarjeta">
-          <IconButton
-            size="small"
+        <SimpleTooltip content="Añadir tarjeta">
+          <Button
+            size="icon"
+            variant="ghost"
             onClick={() => setIsAddingCard(true)}
             aria-label={`Añadir en ${STATUS_LABEL[status]}`}
-            sx={{
-              width: 26,
-              height: 26,
-              borderRadius: 1.25,
-              '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main' },
-            }}
+            className="h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-muted"
           >
-            <AddIcon sx={{ fontSize: 17 }} />
-          </IconButton>
-        </Tooltip>
+            <Plus className="h-3.5 w-3.5" />
+          </Button>
+        </SimpleTooltip>
 
         {/* Menú de columna estilo Trello */}
-        <Tooltip title="Acciones de la lista">
-          <IconButton
-            size="small"
-            onClick={(e) => setMenuAnchor(e.currentTarget)}
-            aria-label="Acciones de lista"
-            sx={{
-              width: 26,
-              height: 26,
-              borderRadius: 1.25,
-            }}
-          >
-            <MoreVertIcon sx={{ fontSize: 17 }} />
-          </IconButton>
-        </Tooltip>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Acciones de lista"
+              className="h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-muted"
+            >
+              <MoreVertical className="h-3.5 w-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuItem onClick={() => setIsAddingCard(true)}>
+              <Plus className="h-3.5 w-3.5 mr-2" />
+              <span>Añadir tarjeta...</span>
+            </DropdownMenuItem>
+
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <ArrowUpDown className="h-3.5 w-3.5 mr-2" />
+                <span>Ordenar lista por...</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-56">
+                <DropdownMenuItem onClick={() => onSortColumn(status, 'due')}>
+                  Fecha de vencimiento (más próximas)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onSortColumn(status, 'priority')}>
+                  Prioridad (Urgente a Baja)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onSortColumn(status, 'alpha')}>
+                  Nombre (Alfabético A-Z)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onSortColumn(status, 'created')}>
+                  Fecha de creación (más recientes)
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <ArrowLeftRight className="h-3.5 w-3.5 mr-2" />
+                <span>Mover todas a...</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-48">
+                {STATUSES.filter((s) => s !== status).map((target) => (
+                  <DropdownMenuItem
+                    key={target}
+                    onClick={() => onMoveAll(status, target, tasks.map((t) => t.id))}
+                  >
+                    Mover a {STATUS_LABEL[target]}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            <DropdownMenuItem
+              onClick={() => {
+                setWipInputValue(wipLimit ? String(wipLimit) : '')
+                setWipDialogOpen(true)
+              }}
+            >
+              <Gauge className="h-3.5 w-3.5 mr-2" />
+              <span>{wipLimit !== undefined ? `Límite WIP (${wipLimit})` : 'Establecer límite WIP'}</span>
+            </DropdownMenuItem>
+
+            {tasks.length > 0 && (status === 'done' || tasks.some((t) => t.completedAt)) ? (
+              <DropdownMenuItem
+                onClick={() => setConfirmCleanup(true)}
+                className="text-destructive focus:text-destructive"
+              >
+                <Trash2 className="h-3.5 w-3.5 mr-2" />
+                <span>Limpiar tarjetas hechas</span>
+              </DropdownMenuItem>
+            ) : null}
+
+            {onToggleCollapse ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onToggleCollapse}>
+                  <ChevronLeft className="h-3.5 w-3.5 mr-2" />
+                  <span>Colapsar columna</span>
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {/* Plegar columna */}
         {onToggleCollapse ? (
-          <Tooltip title="Plegar columna">
-            <IconButton
-              size="small"
+          <SimpleTooltip content="Plegar columna">
+            <Button
+              size="icon"
+              variant="ghost"
               onClick={onToggleCollapse}
               aria-label={`Plegar columna ${STATUS_LABEL[status]}`}
-              sx={{
-                width: 26,
-                height: 26,
-                borderRadius: 1.25,
-              }}
+              className="h-6 w-6 text-muted-foreground hover:text-foreground hover:bg-muted"
             >
-              <ExpandLessIcon sx={{ transform: 'rotate(-90deg)', fontSize: 17 }} />
-            </IconButton>
-          </Tooltip>
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </Button>
+          </SimpleTooltip>
         ) : null}
-      </Stack>
-
-      {/* Menú principal de columna */}
-      <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
-        <MenuItem
-          onClick={() => {
-            setMenuAnchor(null)
-            setIsAddingCard(true)
-          }}
-        >
-          <AddIcon fontSize="small" sx={{ mr: 1 }} /> Añadir tarjeta...
-        </MenuItem>
-
-        <MenuItem
-          onClick={(e) => {
-            setSortAnchor(e.currentTarget)
-          }}
-        >
-          <SortIcon fontSize="small" sx={{ mr: 1 }} /> Ordenar lista por...
-        </MenuItem>
-
-        <MenuItem
-          onClick={(e) => {
-            setMoveAllAnchor(e.currentTarget)
-          }}
-        >
-          <SwapHorizIcon fontSize="small" sx={{ mr: 1 }} /> Mover todas las tarjetas a...
-        </MenuItem>
-
-        <MenuItem
-          onClick={() => {
-            setMenuAnchor(null)
-            setWipInputValue(wipLimit ? String(wipLimit) : '')
-            setWipDialogOpen(true)
-          }}
-        >
-          <SpeedIcon fontSize="small" sx={{ mr: 1 }} />
-          {wipLimit !== undefined ? `Límite WIP (${wipLimit})` : 'Establecer límite WIP'}
-        </MenuItem>
-
-        {tasks.length > 0 && (status === 'done' || tasks.some((t) => t.completedAt)) ? (
-          <MenuItem
-            onClick={() => {
-              setMenuAnchor(null)
-              setConfirmCleanup(true)
-            }}
-          >
-            <DeleteSweepIcon fontSize="small" sx={{ mr: 1 }} /> Limpiar tarjetas hechas
-          </MenuItem>
-        ) : null}
-
-        <Divider />
-
-        {onToggleCollapse ? (
-          <MenuItem
-            onClick={() => {
-              setMenuAnchor(null)
-              onToggleCollapse()
-            }}
-          >
-            {isCollapsed ? 'Expandir columna' : 'Colapsar columna'}
-          </MenuItem>
-        ) : null}
-      </Menu>
-
-      {/* Submenú Ordenar */}
-      <Menu
-        anchorEl={sortAnchor}
-        open={Boolean(sortAnchor)}
-        onClose={() => setSortAnchor(null)}
-      >
-        <MenuItem
-          onClick={() => {
-            onSortColumn(status, 'due')
-            setSortAnchor(null)
-            setMenuAnchor(null)
-          }}
-        >
-          Fecha de vencimiento (más próximas)
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            onSortColumn(status, 'priority')
-            setSortAnchor(null)
-            setMenuAnchor(null)
-          }}
-        >
-          Prioridad (Urgente a Baja)
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            onSortColumn(status, 'alpha')
-            setSortAnchor(null)
-            setMenuAnchor(null)
-          }}
-        >
-          Nombre (Alfabético A-Z)
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            onSortColumn(status, 'created')
-            setSortAnchor(null)
-            setMenuAnchor(null)
-          }}
-        >
-          Fecha de creación (más recientes)
-        </MenuItem>
-      </Menu>
-
-      {/* Submenú Mover todas */}
-      <Menu
-        anchorEl={moveAllAnchor}
-        open={Boolean(moveAllAnchor)}
-        onClose={() => setMoveAllAnchor(null)}
-      >
-        {STATUSES.filter((s) => s !== status).map((target) => (
-          <MenuItem
-            key={target}
-            onClick={() => {
-              onMoveAll(
-                status,
-                target,
-                tasks.map((t) => t.id),
-              )
-              setMoveAllAnchor(null)
-              setMenuAnchor(null)
-            }}
-          >
-            Mover a {STATUS_LABEL[target]}
-          </MenuItem>
-        ))}
-      </Menu>
+      </div>
 
       {/* Lista de tarjetas y compositor inline */}
-      <Stack
-        spacing={1}
-        sx={{
-          p: 1.25,
-          flex: 1,
-          minHeight: 0,
-          overflowY: 'auto',
-          '&::-webkit-scrollbar': { width: 5 },
-          '&::-webkit-scrollbar-thumb': {
-            bgcolor: (t) =>
-              t.palette.mode === 'dark'
-                ? alpha(t.palette.common.white, 0.12)
-                : alpha(t.palette.common.black, 0.12),
-            borderRadius: 3,
-          },
-        }}
-      >
+      <div className="p-2 flex-1 min-h-0 overflow-y-auto space-y-2">
         <SortableContext items={tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
           {tasks.map((task) => (
             <TaskCard
@@ -659,503 +461,347 @@ function Column({
         </SortableContext>
 
         {tasks.length === 0 && !isAddingCard ? (
-          <Box
+          <div
             onClick={() => setIsAddingCard(true)}
-            sx={{
-              textAlign: 'center',
-              py: 4,
-              px: 2,
-              borderRadius: 2,
-              border: '1px dashed',
-              borderColor: (t) => alpha(t.palette.divider, 0.7),
-              bgcolor: (t) =>
-                t.palette.mode === 'dark'
-                  ? alpha(t.palette.background.paper, 0.2)
-                  : alpha(t.palette.background.paper, 0.35),
-              cursor: 'pointer',
-              my: 'auto',
-              transition: 'all 160ms ease',
-              '&:hover': {
-                borderColor: 'primary.main',
-                bgcolor: (t) => alpha(t.palette.primary.main, 0.04),
-              },
-            }}
+            className="text-center py-6 px-3 rounded-lg border border-dashed border-border/80 hover:border-primary/60 hover:bg-primary/5 cursor-pointer transition-colors my-auto"
           >
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: 'block', fontSize: '0.75rem', fontWeight: 500 }}
-            >
+            <p className="text-xs font-medium text-muted-foreground">
               Arrastra tarjetas aquí o haz clic para añadir
-            </Typography>
-          </Box>
+            </p>
+          </div>
         ) : null}
 
-          {/* Compositor inline de tarjetas estilo Linear / Trello */}
-          <AnimatePresence>
-            {isAddingCard ? (
-              <motion.div
-                key="composer"
-                initial={{ opacity: 0, scale: 0.97, y: -6 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.97, y: -6 }}
-                transition={{ duration: 0.16 }}
-              >
-                <Paper
-                  variant="outlined"
-                  sx={{
-                    p: 1.5,
-                    bgcolor: (t) =>
-                      t.palette.mode === 'dark'
-                        ? alpha(t.palette.background.paper, 0.95)
-                        : t.palette.background.paper,
-                    borderRadius: 2,
-                    borderColor: 'primary.main',
-                    boxShadow: (t) =>
-                      t.palette.mode === 'dark'
-                        ? `0 6px 20px -2px rgba(0, 0, 0, 0.6), 0 0 0 1px ${alpha(t.palette.primary.main, 0.3)}`
-                        : `0 4px 16px -2px rgba(15, 23, 42, 0.12), 0 0 0 1px ${alpha(t.palette.primary.main, 0.25)}`,
+        {/* Compositor inline de tarjetas */}
+        <AnimatePresence>
+          {isAddingCard ? (
+            <motion.div
+              key="composer"
+              initial={{ opacity: 0, scale: 0.97, y: -6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: -6 }}
+              transition={{ duration: 0.16 }}
+            >
+              <Card className="p-3 bg-card border-primary/50 shadow-md space-y-2.5">
+                <Textarea
+                  ref={inputRef}
+                  autoFocus
+                  rows={2}
+                  placeholder="Título de la tarjeta..."
+                  value={newCardTitle}
+                  onChange={(e) => setNewCardTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      handleCreateCard()
+                    }
+                    if (e.key === 'Escape') {
+                      setIsAddingCard(false)
+                      setNewCardTitle('')
+                      setCardProjectId(undefined)
+                      setCardPriority(undefined)
+                      setCardDueAt(undefined)
+                    }
                   }}
-                >
-                  <TextField
-                    inputRef={inputRef}
-                    autoFocus
-                    multiline
-                    minRows={2}
-                    maxRows={4}
-                    fullWidth
-                    size="small"
-                    placeholder="Título de la tarjeta..."
-                    value={newCardTitle}
-                    onChange={(e) => setNewCardTitle(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault()
-                        handleCreateCard()
-                      }
-                      if (e.key === 'Escape') {
+                  className="text-xs bg-muted/30 p-2 resize-none focus-visible:ring-primary"
+                />
+
+                {/* Mini barra de clasificación de tarjeta */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {/* Selector Proyecto */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className={cn(
+                          'inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs border font-medium transition-colors cursor-pointer',
+                          effectiveCardProject
+                            ? 'border-border/60 text-foreground'
+                            : 'border-border text-muted-foreground hover:bg-muted',
+                        )}
+                        style={{
+                          backgroundColor: effectiveCardProject ? `${effectiveCardProject.color}15` : undefined,
+                          borderColor: effectiveCardProject ? `${effectiveCardProject.color}40` : undefined,
+                        }}
+                      >
+                        {effectiveCardProject ? (
+                          <span
+                            className="w-2 h-2 rounded-full"
+                            style={{ backgroundColor: effectiveCardProject.color }}
+                          />
+                        ) : (
+                          <Folder className="h-3 w-3" />
+                        )}
+                        <span>{effectiveCardProject ? effectiveCardProject.name : 'Sin proyecto'}</span>
+                        {effectiveCardProject && (
+                          <span
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setCardProjectId(null)
+                            }}
+                            className="hover:text-destructive p-0.5"
+                          >
+                            <X className="h-2.5 w-2.5" />
+                          </span>
+                        )}
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-52 max-h-64 overflow-y-auto">
+                      <DropdownMenuItem onClick={() => setCardProjectId(null)}>
+                        <FolderX className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                        <span>Sin proyecto</span>
+                        {effectiveCardProjId === null && <Check className="h-3.5 w-3.5 ml-auto" />}
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      {projects
+                        .filter((p) => !p.archived)
+                        .map((p) => (
+                          <DropdownMenuItem key={p.id} onClick={() => setCardProjectId(p.id)}>
+                            <span className="w-2 h-2 rounded-full mr-2" style={{ backgroundColor: p.color }} />
+                            <span className="truncate">{p.name}</span>
+                            {effectiveCardProjId === p.id && <Check className="h-3.5 w-3.5 ml-auto" />}
+                          </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+
+                  {/* Selector Criticidad */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs border font-semibold transition-colors cursor-pointer"
+                        style={{
+                          backgroundColor: `${PRIORITY_COLOR[effectiveCardPriority]}15`,
+                          borderColor: `${PRIORITY_COLOR[effectiveCardPriority]}40`,
+                          color: PRIORITY_COLOR[effectiveCardPriority],
+                        }}
+                      >
+                        <Flag className="h-3 w-3" />
+                        <span>{PRIORITY_LABEL[effectiveCardPriority]}</span>
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-44">
+                      {PRIORITIES.map((p) => (
+                        <DropdownMenuItem
+                          key={p}
+                          onClick={() => setCardPriority(p)}
+                          className="gap-2"
+                          style={{ color: PRIORITY_COLOR[p] }}
+                        >
+                          <Flag className="h-3.5 w-3.5" />
+                          <span className="font-semibold">{PRIORITY_LABEL[p]}</span>
+                          {effectiveCardPriority === p && <Check className="h-3.5 w-3.5 ml-auto" />}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+
+                  {/* Selector Fecha */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className={cn(
+                          'inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border font-medium transition-colors cursor-pointer',
+                          effectiveCardDueAt
+                            ? 'border-primary/40 bg-primary/10 text-primary'
+                            : 'border-border text-muted-foreground hover:bg-muted',
+                        )}
+                      >
+                        <Calendar className="h-3 w-3" />
+                        <span>{effectiveCardDueAt ? dueLabel(effectiveCardDueAt) : 'Sin fecha'}</span>
+                        {effectiveCardDueAt && (
+                          <span
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setCardDueAt(null)
+                            }}
+                            className="hover:text-destructive p-0.5"
+                          >
+                            <X className="h-2.5 w-2.5" />
+                          </span>
+                        )}
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-56 p-1">
+                      <DropdownMenuItem onClick={() => setCardDueAt(new Date().toISOString())}>
+                        <Calendar className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                        <div>
+                          <p className="font-medium text-xs">Hoy</p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {format(new Date(), 'EEEE d MMM', { locale: es })}
+                          </p>
+                        </div>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setCardDueAt(addDays(new Date(), 1).toISOString())}>
+                        <Calendar className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                        <div>
+                          <p className="font-medium text-xs">Mañana</p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {format(addDays(new Date(), 1), 'EEEE d MMM', { locale: es })}
+                          </p>
+                        </div>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setCardDueAt(addDays(new Date(), 3).toISOString())}>
+                        <Calendar className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                        <div>
+                          <p className="font-medium text-xs">En 3 días</p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {format(addDays(new Date(), 3), 'EEEE d MMM', { locale: es })}
+                          </p>
+                        </div>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setCardDueAt(addDays(new Date(), 7).toISOString())}>
+                        <Calendar className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+                        <div>
+                          <p className="font-medium text-xs">Próxima semana</p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {format(addDays(new Date(), 7), 'EEEE d MMM', { locale: es })}
+                          </p>
+                        </div>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <div className="p-2 space-y-1">
+                        <label className="text-[10px] font-medium text-muted-foreground">
+                          Elegir otra fecha:
+                        </label>
+                        <input
+                          type="date"
+                          className="w-full text-xs h-7 rounded border border-input bg-background px-2"
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              const picked = new Date(e.target.value + 'T09:00:00')
+                              setCardDueAt(picked.toISOString())
+                            }
+                          }}
+                        />
+                      </div>
+                      {effectiveCardDueAt && (
+                        <>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() => setCardDueAt(null)}
+                            className="text-destructive text-xs"
+                          >
+                            Quitar fecha
+                          </DropdownMenuItem>
+                        </>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      disabled={!newCardTitle.trim()}
+                      onClick={handleCreateCard}
+                      className="h-7 text-xs px-2.5 font-medium"
+                    >
+                      Añadir tarjeta
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => {
                         setIsAddingCard(false)
                         setNewCardTitle('')
                         setCardProjectId(undefined)
                         setCardPriority(undefined)
                         setCardDueAt(undefined)
-                      }
-                    }}
-                    sx={{
-                      mb: 1.25,
-                      '& .MuiOutlinedInput-root': {
-                        fontSize: '0.875rem',
-                        bgcolor: (t) =>
-                          t.palette.mode === 'dark'
-                            ? alpha(t.palette.common.black, 0.25)
-                            : alpha(t.palette.grey[50], 0.6),
-                      },
-                    }}
-                  />
-
-                  {/* Mini barra de clasificación de tarjeta */}
-                  <Stack direction="row" spacing={0.5} sx={{ mb: 1.5, flexWrap: 'wrap', gap: 0.6 }}>
-                    {/* Chip Proyecto */}
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      icon={
-                        effectiveCardProject ? (
-                          <Box
-                            sx={{
-                              width: 7,
-                              height: 7,
-                              borderRadius: '50%',
-                              bgcolor: effectiveCardProject.color,
-                              ml: 0.75,
-                            }}
-                          />
-                        ) : (
-                          <FolderOutlinedIcon sx={{ fontSize: '13px !important' }} />
-                        )
-                      }
-                      label={effectiveCardProject ? effectiveCardProject.name : 'Sin proyecto'}
-                      onClick={(e) => setCardProjAnchor(e.currentTarget)}
-                      onDelete={effectiveCardProject ? () => setCardProjectId(null) : undefined}
-                      deleteIcon={<CloseIcon sx={{ fontSize: '12px !important' }} />}
-                      sx={{
-                        cursor: 'pointer',
-                        fontSize: '0.6875rem',
-                        height: 23,
-                        fontWeight: effectiveCardProject ? 600 : 400,
-                        borderColor: effectiveCardProject
-                          ? alpha(effectiveCardProject.color, 0.45)
-                          : 'divider',
-                        bgcolor: effectiveCardProject
-                          ? alpha(effectiveCardProject.color, 0.1)
-                          : undefined,
                       }}
-                    />
+                      className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                      aria-label="Cancelar"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
 
-                    {/* Chip Criticidad */}
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      icon={
-                        <FlagIcon
-                          sx={{
-                            fontSize: '13px !important',
-                            color: `${PRIORITY_COLOR[effectiveCardPriority]} !important`,
-                          }}
-                        />
-                      }
-                      label={PRIORITY_LABEL[effectiveCardPriority]}
-                      onClick={(e) => setCardPrioAnchor(e.currentTarget)}
-                      sx={{
-                        cursor: 'pointer',
-                        fontSize: '0.6875rem',
-                        height: 23,
-                        fontWeight: 600,
-                        color: PRIORITY_COLOR[effectiveCardPriority],
-                        borderColor: alpha(PRIORITY_COLOR[effectiveCardPriority], 0.45),
-                        bgcolor: alpha(PRIORITY_COLOR[effectiveCardPriority], 0.1),
-                      }}
-                    />
+                  <span className="text-[10px] text-muted-foreground">Enter ↵ para guardar</span>
+                </div>
+              </Card>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </div>
 
-                    {/* Chip Fecha */}
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      icon={<CalendarTodayOutlinedIcon sx={{ fontSize: '12px !important' }} />}
-                      label={effectiveCardDueAt ? dueLabel(effectiveCardDueAt) : 'Sin fecha'}
-                      onClick={(e) => setCardDateAnchor(e.currentTarget)}
-                      onDelete={effectiveCardDueAt ? () => setCardDueAt(null) : undefined}
-                      deleteIcon={<CloseIcon sx={{ fontSize: '12px !important' }} />}
-                      sx={{
-                        cursor: 'pointer',
-                        fontSize: '0.6875rem',
-                        height: 23,
-                        fontWeight: effectiveCardDueAt ? 600 : 400,
-                        borderColor: effectiveCardDueAt ? 'primary.light' : 'divider',
-                        bgcolor: effectiveCardDueAt
-                          ? (t) => alpha(t.palette.primary.main, 0.1)
-                          : undefined,
-                        color: effectiveCardDueAt ? 'primary.main' : 'text.secondary',
-                      }}
-                    />
-                  </Stack>
-
-                  <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <Button
-                        size="small"
-                        variant="contained"
-                        disabled={!newCardTitle.trim()}
-                        onClick={handleCreateCard}
-                        sx={{ textTransform: 'none', fontWeight: 600, px: 1.5 }}
-                      >
-                        Añadir tarjeta
-                      </Button>
-                      <IconButton
-                        size="small"
-                        onClick={() => {
-                          setIsAddingCard(false)
-                          setNewCardTitle('')
-                          setCardProjectId(undefined)
-                          setCardPriority(undefined)
-                          setCardDueAt(undefined)
-                        }}
-                        aria-label="Cancelar"
-                      >
-                        <CloseIcon fontSize="small" />
-                      </IconButton>
-                    </Stack>
-
-                    <Typography variant="caption" color="text.disabled" sx={{ fontSize: '0.6875rem', pr: 0.5 }}>
-                      Enter ↵ para guardar
-                    </Typography>
-                  </Stack>
-                </Paper>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-        </Stack>
-
-        {/* Footer fijo al pie de la columna estilo Linear / Trello */}
-        {!isAddingCard ? (
-          <Box
-            sx={{
-              p: 0.85,
-              px: 1,
-              borderTop: '1px solid',
-              borderColor: (t) => alpha(t.palette.divider, 0.6),
-              bgcolor: (t) =>
-                t.palette.mode === 'dark'
-                  ? alpha(t.palette.common.black, 0.12)
-                  : alpha(t.palette.common.white, 0.45),
-              flexShrink: 0,
-            }}
+      {/* Footer fijo al pie de la columna */}
+      {!isAddingCard ? (
+        <div className="p-1.5 px-2 border-t border-border bg-card/40 shrink-0">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIsAddingCard(true)}
+            className="w-full justify-start text-xs font-medium text-muted-foreground hover:text-foreground h-7 gap-1.5"
           >
-            <Button
-              fullWidth
-              size="small"
-              startIcon={<AddIcon sx={{ fontSize: 16 }} />}
-              onClick={() => setIsAddingCard(true)}
-              sx={{
-                justifyContent: 'flex-start',
-                color: 'text.secondary',
-                py: 0.65,
-                px: 1,
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                borderRadius: 1.5,
-                '&:hover': {
-                  color: 'primary.main',
-                  bgcolor: (t) => alpha(t.palette.primary.main, 0.08),
-                },
-              }}
-            >
-              Añadir una tarjeta
-            </Button>
-          </Box>
-        ) : null}
+            <Plus className="h-3.5 w-3.5" />
+            Añadir una tarjeta
+          </Button>
+        </div>
+      ) : null}
 
       {/* Diálogo para configurar límite WIP */}
-      <Dialog open={wipDialogOpen} onClose={() => setWipDialogOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Límite WIP para {STATUS_LABEL[status]}</DialogTitle>
-        <DialogContent>
-          <DialogContentText sx={{ mb: 2 }}>
-            Define la cantidad máxima recomendada de tarjetas en esta columna para evitar cuellos de
-            botella (deja vacío para quitar el límite).
-          </DialogContentText>
-          <TextField
-            autoFocus
-            fullWidth
-            type="number"
-            label="Límite de tarjetas"
-            value={wipInputValue}
-            onChange={(e) => setWipInputValue(e.target.value)}
-            slotProps={{ htmlInput: { min: 1 } }}
-          />
+      <Dialog open={wipDialogOpen} onOpenChange={setWipDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Límite WIP para {STATUS_LABEL[status]}</DialogTitle>
+            <DialogDescription>
+              Define la cantidad máxima recomendada de tarjetas en esta columna para evitar cuellos de
+              botella (deja vacío para quitar el límite).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2">
+            <label className="text-xs font-medium text-muted-foreground block mb-1.5">
+              Límite de tarjetas
+            </label>
+            <Input
+              autoFocus
+              type="number"
+              min={1}
+              value={wipInputValue}
+              onChange={(e) => setWipInputValue(e.target.value)}
+              placeholder="Ej. 5"
+            />
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setWipDialogOpen(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={handleSaveWipLimit}>Guardar límite</Button>
+          </DialogFooter>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button color="inherit" onClick={() => setWipDialogOpen(false)}>
-            Cancelar
-          </Button>
-          <Button variant="contained" onClick={handleSaveWipLimit}>
-            Guardar límite
-          </Button>
-        </DialogActions>
       </Dialog>
 
       {/* Diálogo para limpiar hechas */}
-      <Dialog open={confirmCleanup} onClose={() => setConfirmCleanup(false)}>
-        <DialogTitle>Limpiar tareas hechas</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            Se eliminarán las tareas hechas de esta columna. Podrás deshacer la acción desde la notificación.
-          </DialogContentText>
+      <Dialog open={confirmCleanup} onOpenChange={setConfirmCleanup}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Limpiar tareas hechas</DialogTitle>
+            <DialogDescription>
+              Se eliminarán las tareas hechas de esta columna. Podrás deshacer la acción desde la notificación.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setConfirmCleanup(false)}>
+              Cancelar
+            </Button>
+            <Button variant="destructive" onClick={cleanupDone}>
+              Sí, eliminar
+            </Button>
+          </DialogFooter>
         </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button color="inherit" onClick={() => setConfirmCleanup(false)}>
-            Cancelar
-          </Button>
-          <Button color="error" variant="contained" onClick={cleanupDone}>
-            Sí, eliminar
-          </Button>
-        </DialogActions>
       </Dialog>
-      {/* Menús de clasificación para el compositor de tarjeta */}
-      <Menu
-        anchorEl={cardProjAnchor}
-        open={Boolean(cardProjAnchor)}
-        onClose={() => setCardProjAnchor(null)}
-        slotProps={{ paper: { sx: { minWidth: 190, maxHeight: 280, borderRadius: 2 } } }}
-      >
-        <MenuItem
-          selected={effectiveCardProjId === null}
-          onClick={() => {
-            setCardProjectId(null)
-            setCardProjAnchor(null)
-          }}
-        >
-          <ListItemIcon>
-            <FolderOffOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText primary="Sin proyecto" />
-          {effectiveCardProjId === null ? <CheckIcon fontSize="small" sx={{ ml: 1 }} /> : null}
-        </MenuItem>
-        <Divider />
-        {projects
-          .filter((p) => !p.archived)
-          .map((p) => (
-            <MenuItem
-              key={p.id}
-              selected={effectiveCardProjId === p.id}
-              onClick={() => {
-                setCardProjectId(p.id)
-                setCardProjAnchor(null)
-              }}
-            >
-              <ListItemIcon>
-                <Box
-                  sx={{
-                    width: 9,
-                    height: 9,
-                    borderRadius: '50%',
-                    bgcolor: p.color,
-                  }}
-                />
-              </ListItemIcon>
-              <ListItemText primary={p.name} />
-              {effectiveCardProjId === p.id ? <CheckIcon fontSize="small" sx={{ ml: 1 }} /> : null}
-            </MenuItem>
-          ))}
-      </Menu>
-
-      <Menu
-        anchorEl={cardPrioAnchor}
-        open={Boolean(cardPrioAnchor)}
-        onClose={() => setCardPrioAnchor(null)}
-        slotProps={{ paper: { sx: { minWidth: 160, borderRadius: 2 } } }}
-      >
-        {PRIORITIES.map((p) => (
-          <MenuItem
-            key={p}
-            selected={effectiveCardPriority === p}
-            onClick={() => {
-              setCardPriority(p)
-              setCardPrioAnchor(null)
-            }}
-          >
-            <ListItemIcon>
-              <FlagIcon fontSize="small" sx={{ color: PRIORITY_COLOR[p] }} />
-            </ListItemIcon>
-            <ListItemText
-              primary={
-                <Typography
-                  variant="body2"
-                  sx={{
-                    fontWeight: effectiveCardPriority === p ? 700 : 500,
-                    color: PRIORITY_COLOR[p],
-                  }}
-                >
-                  {PRIORITY_LABEL[p]}
-                </Typography>
-              }
-            />
-            {effectiveCardPriority === p ? <CheckIcon fontSize="small" sx={{ ml: 1 }} /> : null}
-          </MenuItem>
-        ))}
-      </Menu>
-
-      <Menu
-        anchorEl={cardDateAnchor}
-        open={Boolean(cardDateAnchor)}
-        onClose={() => setCardDateAnchor(null)}
-        slotProps={{ paper: { sx: { minWidth: 200, borderRadius: 2, p: 0.5 } } }}
-      >
-        <MenuItem
-          onClick={() => {
-            setCardDueAt(new Date().toISOString())
-            setCardDateAnchor(null)
-          }}
-        >
-          <ListItemIcon>
-            <CalendarTodayOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText
-            primary="Hoy"
-            secondary={format(new Date(), 'EEEE d MMM', { locale: es })}
-          />
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setCardDueAt(addDays(new Date(), 1).toISOString())
-            setCardDateAnchor(null)
-          }}
-        >
-          <ListItemIcon>
-            <CalendarTodayOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText
-            primary="Mañana"
-            secondary={format(addDays(new Date(), 1), 'EEEE d MMM', { locale: es })}
-          />
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setCardDueAt(addDays(new Date(), 3).toISOString())
-            setCardDateAnchor(null)
-          }}
-        >
-          <ListItemIcon>
-            <CalendarTodayOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText
-            primary="En 3 días"
-            secondary={format(addDays(new Date(), 3), 'EEEE d MMM', { locale: es })}
-          />
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setCardDueAt(addDays(new Date(), 7).toISOString())
-            setCardDateAnchor(null)
-          }}
-        >
-          <ListItemIcon>
-            <CalendarTodayOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText
-            primary="Próxima semana"
-            secondary={format(addDays(new Date(), 7), 'EEEE d MMM', { locale: es })}
-          />
-        </MenuItem>
-        <Divider sx={{ my: 0.5 }} />
-        <Box sx={{ px: 2, py: 1 }}>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-            Elegir otra fecha:
-          </Typography>
-          <TextField
-            type="date"
-            size="small"
-            fullWidth
-            slotProps={{
-              input: {
-                sx: { fontSize: '0.8125rem' },
-              },
-            }}
-            onChange={(e) => {
-              if (e.target.value) {
-                const picked = new Date(e.target.value + 'T09:00:00')
-                setCardDueAt(picked.toISOString())
-                setCardDateAnchor(null)
-              }
-            }}
-          />
-        </Box>
-        {effectiveCardDueAt ? (
-          <>
-            <Divider sx={{ my: 0.5 }} />
-            <MenuItem
-              onClick={() => {
-                setCardDueAt(null)
-                setCardDateAnchor(null)
-              }}
-              sx={{ color: 'error.main' }}
-            >
-              <ListItemText primary="Quitar fecha" />
-            </MenuItem>
-          </>
-        ) : null}
-      </Menu>
-    </Box>
+    </div>
   )
 }
 
 export function Board() {
-  const theme = useTheme()
   const {
     tasks,
     projects,
     moveTask,
     updateTask,
-    toggleDone,
     reorderInStatus,
     deleteTask,
     deleteTasks,
@@ -1217,7 +863,7 @@ export function Board() {
   // Filtros avanzados estilo Trello
   const [searchQuery, setSearchQuery] = useState('')
   const [projectFilter, setProjectFilter] = useState('')
-  const [tagFilter, setTagFilter] = useState('')
+  const [tagFilter] = useState('')
   const [priorityFilter, setPriorityFilter] = useState<Priority | ''>('')
   const [dueFilter, setDueFilter] = useState<'' | 'overdue' | 'today' | 'week' | 'nodue'>('')
 
@@ -1229,8 +875,6 @@ export function Board() {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
-  const allTags = useMemo(() => [...new Set(tasks.flatMap((t) => t.tags))].sort(), [tasks])
-
   const hasActiveFilters = Boolean(
     searchQuery.trim() || projectFilter || tagFilter || priorityFilter || dueFilter,
   )
@@ -1238,7 +882,6 @@ export function Board() {
   const clearAllFilters = () => {
     setSearchQuery('')
     setProjectFilter('')
-    setTagFilter('')
     setPriorityFilter('')
     setDueFilter('')
   }
@@ -1327,7 +970,6 @@ export function Board() {
     if (swimlaneMode === 'none') return []
 
     if (swimlaneMode === 'project') {
-      const activeProjectIds = new Set(projects.filter((p) => !p.archived).map((p) => p.id))
       const groups: SwimlaneGroup[] = projects
         .filter((p) => !p.archived || visible.some((t) => t.projectId === p.id))
         .map((p) => {
@@ -1538,244 +1180,188 @@ export function Board() {
   const totalRootTasks = tasks.filter((t) => !t.parentId).length
 
   return (
-    <Box
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        flex: 1,
-        minHeight: 0,
-        height: '100%',
-        width: '100%',
-        gap: 1.25,
-      }}
-    >
-      {/* Barra de Filtros y Comandos estilo Engineering Command Deck */}
-      <Box
-        sx={{
-          p: 1.25,
-          px: 1.75,
-          borderRadius: `${COMPONENT.radiusCard}px`,
-          bgcolor: (t) => (t.palette.mode === 'dark' ? alpha(t.palette.background.paper, 0.45) : '#ffffff'),
-          border: '1px solid',
-          borderColor: 'divider',
-          boxShadow: (t) => (t.palette.mode === 'dark' ? 'none' : COMPONENT.shadowLight.card),
-        }}
-      >
-        <Stack direction={{ xs: 'column', lg: 'row' }} spacing={1.25} alignItems={{ lg: 'center' }}>
-          {/* Buscador de texto instantáneo con atajo / */}
-          <TextField
-            inputRef={searchInputRef}
-            size="small"
-            placeholder="Buscar tarjetas o #etiqueta..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon fontSize="small" sx={{ color: 'text.secondary' }} />
-                  </InputAdornment>
-                ),
-                endAdornment: searchQuery ? (
-                  <InputAdornment position="end">
-                    <IconButton size="small" onClick={() => setSearchQuery('')}>
-                      <ClearIcon fontSize="small" />
-                    </IconButton>
-                  </InputAdornment>
-                ) : null,
-              },
-            }}
-            sx={{ flex: { lg: 1 }, minWidth: { md: 220 } }}
-          />
+    <div className="flex flex-col flex-1 min-h-0 h-full w-full gap-3">
+      {/* Barra de Filtros y Comandos */}
+      <Card className="p-3 px-4 border-border bg-card/80 shadow-sm shrink-0">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+          {/* Buscador con atajo / */}
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground pointer-events-none" />
+            <Input
+              ref={searchInputRef}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar tarjetas o #etiqueta... (Presiona /)"
+              className="pl-8 pr-8 h-9 text-xs"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                aria-label="Limpiar búsqueda"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
 
           {/* Filtro de Proyecto */}
-          <TextField
-            select
-            size="small"
-            label="Proyecto"
-            value={projectFilter}
-            onChange={(e) => setProjectFilter(e.target.value)}
-            slotProps={{
-              select: { displayEmpty: true },
-              inputLabel: { shrink: true },
-            }}
-            sx={{ minWidth: 155 }}
+          <Select
+            value={projectFilter || '__all__'}
+            onValueChange={(v) => setProjectFilter(v === '__all__' ? '' : v)}
           >
-            <MenuItem value="">Todos los proyectos</MenuItem>
-            {projects.map((p) => (
-              <MenuItem key={p.id} value={p.id}>
-                <Box
-                  component="span"
-                  sx={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '2px',
-                    bgcolor: p.color,
-                    display: 'inline-block',
-                    mr: 1,
-                  }}
-                />
-                {p.name}
-              </MenuItem>
-            ))}
-          </TextField>
+            <SelectTrigger aria-label="Filtrar por proyecto" className="w-auto min-w-[150px] text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__" className="text-xs">
+                Todos los proyectos
+              </SelectItem>
+              {projects.map((p) => (
+                <SelectItem key={p.id} value={p.id} className="text-xs">
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
           {/* Selector de Carriles (Swimlanes) */}
-          <TextField
-            select
-            size="small"
-            label="Carriles"
+          <Select
             value={swimlaneMode}
-            onChange={(e) => handleSetSwimlaneMode(e.target.value as SwimlaneMode)}
-            slotProps={{
-              select: { displayEmpty: true },
-              inputLabel: { shrink: true },
-            }}
-            sx={{ minWidth: 140 }}
+            onValueChange={(v) => handleSetSwimlaneMode(v as SwimlaneMode)}
           >
-            <MenuItem value="none">Sin carriles</MenuItem>
-            <MenuItem value="project">Por Proyecto</MenuItem>
-            <MenuItem value="priority">Por Prioridad</MenuItem>
-          </TextField>
+            <SelectTrigger aria-label="Carriles" className="w-auto min-w-[130px] text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none" className="text-xs">
+                Sin carriles
+              </SelectItem>
+              <SelectItem value="project" className="text-xs">
+                Por Proyecto
+              </SelectItem>
+              <SelectItem value="priority" className="text-xs">
+                Por Prioridad
+              </SelectItem>
+            </SelectContent>
+          </Select>
 
           {/* Chips de Prioridad */}
-          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flexShrink: 0 }}>
+          <div className="flex items-center gap-1 shrink-0 overflow-x-auto">
             {PRIORITIES.map((pr) => {
               const isSelected = priorityFilter === pr
-              const prioTextColor =
-                theme.palette.mode === 'dark'
-                  ? PRIORITY_TEXT_TOKEN.dark[pr]
-                  : PRIORITY_TEXT_TOKEN.light[pr]
               return (
-                <Chip
+                <button
                   key={pr}
-                  size="small"
-                  label={PRIORITY_LABEL[pr]}
-                  variant={isSelected ? 'filled' : 'outlined'}
+                  type="button"
                   onClick={() => setPriorityFilter(isSelected ? '' : pr)}
-                  sx={{
-                    cursor: 'pointer',
-                    fontSize: '0.6875rem',
-                    height: 24,
-                    fontWeight: 600,
-                    borderColor: isSelected ? 'transparent' : alpha(PRIORITY_COLOR[pr], 0.35),
-                    color: isSelected ? '#fff' : prioTextColor,
-                    bgcolor: isSelected ? PRIORITY_COLOR[pr] : alpha(PRIORITY_COLOR[pr], 0.08),
+                  className={cn(
+                    'px-2 py-1 rounded text-[11px] font-semibold border transition-colors cursor-pointer',
+                    isSelected
+                      ? 'text-white border-transparent'
+                      : 'text-muted-foreground hover:bg-muted border-border',
+                  )}
+                  style={{
+                    backgroundColor: isSelected ? PRIORITY_COLOR[pr] : undefined,
                   }}
-                />
+                >
+                  {PRIORITY_LABEL[pr]}
+                </button>
               )
             })}
-          </Stack>
+          </div>
 
           {/* Filtros rápidos de Fecha */}
-          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flexShrink: 0 }}>
-            <Chip
-              size="small"
-              label="Vencidas"
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
               onClick={() => setDueFilter(dueFilter === 'overdue' ? '' : 'overdue')}
-              sx={{
-                cursor: 'pointer',
-                fontSize: '0.6875rem',
-                height: 24,
-                fontWeight: 600,
-                bgcolor: dueFilter === 'overdue' ? 'error.main' : (t) => alpha(t.palette.error.main, 0.08),
-                color: dueFilter === 'overdue' ? '#fff' : (t) => (t.palette.mode === 'dark' ? t.palette.error.light : t.palette.error.dark),
-                borderColor: dueFilter === 'overdue' ? 'transparent' : (t) => alpha(t.palette.error.main, 0.35),
-                border: '1px solid',
-              }}
-            />
-            <Chip
-              size="small"
-              label="Hoy"
+              className={cn(
+                'px-2 py-1 rounded text-[11px] font-semibold border transition-colors cursor-pointer',
+                dueFilter === 'overdue'
+                  ? 'bg-destructive text-destructive-foreground border-destructive'
+                  : 'text-destructive border-destructive/30 hover:bg-destructive/10',
+              )}
+            >
+              Vencidas
+            </button>
+            <button
+              type="button"
               onClick={() => setDueFilter(dueFilter === 'today' ? '' : 'today')}
-              sx={{
-                cursor: 'pointer',
-                fontSize: '0.6875rem',
-                height: 24,
-                fontWeight: 600,
-                bgcolor: dueFilter === 'today' ? 'warning.main' : (t) => alpha(t.palette.warning.main, 0.08),
-                color: dueFilter === 'today' ? '#fff' : (t) => (t.palette.mode === 'dark' ? t.palette.warning.light : t.palette.warning.dark),
-                borderColor: dueFilter === 'today' ? 'transparent' : (t) => alpha(t.palette.warning.main, 0.35),
-                border: '1px solid',
-              }}
-            />
-          </Stack>
+              className={cn(
+                'px-2 py-1 rounded text-[11px] font-semibold border transition-colors cursor-pointer',
+                dueFilter === 'today'
+                  ? 'bg-amber-500 text-white border-amber-500'
+                  : 'text-amber-600 border-amber-500/30 hover:bg-amber-500/10',
+              )}
+            >
+              Hoy
+            </button>
+          </div>
 
           {/* Toggle de etiquetas detalladas / compactas */}
-          <Tooltip title={labelsMode === 'expanded' ? 'Cambiar a etiquetas compactas' : 'Cambiar a etiquetas detalladas'}>
-            <IconButton
-              size="small"
+          <SimpleTooltip
+            content={
+              labelsMode === 'expanded'
+                ? 'Cambiar a etiquetas compactas'
+                : 'Cambiar a etiquetas detalladas'
+            }
+          >
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8 shrink-0"
               onClick={() => setLabelsMode(labelsMode === 'expanded' ? 'compact' : 'expanded')}
-              sx={{
-                border: '1px solid',
-                borderColor: 'divider',
-                borderRadius: `${COMPONENT.radiusButton}px`,
-                p: 0.5,
-              }}
+              aria-label={
+                labelsMode === 'expanded'
+                  ? 'Cambiar a etiquetas compactas'
+                  : 'Cambiar a etiquetas detalladas'
+              }
             >
-              {labelsMode === 'expanded' ? <ViewHeadlineIcon fontSize="small" /> : <ViewStreamIcon fontSize="small" />}
-            </IconButton>
-          </Tooltip>
+              {labelsMode === 'expanded' ? (
+                <AlignJustify className="h-4 w-4" />
+              ) : (
+                <Rows className="h-4 w-4" />
+              )}
+            </Button>
+          </SimpleTooltip>
 
           {/* Botón limpiar filtros */}
           {hasActiveFilters ? (
             <Button
-              size="small"
-              variant="outlined"
-              color="warning"
-              startIcon={<FilterListIcon />}
+              size="sm"
+              variant="outline"
               onClick={clearAllFilters}
-              sx={{
-                whiteSpace: 'nowrap',
-                height: 28,
-                fontSize: '0.75rem',
-                borderRadius: `${COMPONENT.radiusButton}px`,
-              }}
+              className="h-8 text-xs text-amber-600 border-amber-500/40 hover:bg-amber-500/10 gap-1 shrink-0"
             >
+              <Filter className="h-3.5 w-3.5" />
               Limpiar
             </Button>
           ) : null}
 
           {/* Contador de telemetría */}
-          <Box
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              px: 1,
-              py: 0.3,
-              borderRadius: `${COMPONENT.radiusChip}px`,
-              bgcolor: (t) => alpha(t.palette.text.secondary, 0.08),
-              ml: { lg: 'auto' },
-              flexShrink: 0,
-            }}
-          >
-            <Typography
-              variant="caption"
-              sx={{
-                fontFamily: mono,
-                fontVariantNumeric: 'tabular-nums',
-                fontFeatureSettings: '"tnum" 1',
-                fontWeight: 600,
-                color: 'text.secondary',
-                fontSize: '0.75rem',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {visible.length} / {totalRootTasks}
-            </Typography>
-          </Box>
-        </Stack>
-      </Box>
+          <div className="px-2 py-1 rounded bg-muted text-[11px] font-mono font-semibold text-muted-foreground ml-auto shrink-0">
+            {visible.length} / {totalRootTasks}
+          </div>
+        </div>
+      </Card>
 
       {/* Estado vacío si no hay coincidencias con los filtros */}
       {visible.length === 0 ? (
-        <Card sx={{ borderRadius: 2 }}>
+        <Card className="rounded-xl flex-1 flex items-center justify-center p-8">
           <EmptyState
-            icon={<FilterListIcon fontSize="inherit" />}
+            icon={<Filter className="h-10 w-10 text-muted-foreground mx-auto mb-2" />}
             title="No hay tarjetas con estos filtros"
             description="Intenta cambiar los términos de búsqueda o haz clic en 'Limpiar filtros' para ver todas las tarjetas."
             action={
-              <Button variant="outlined" size="small" onClick={clearAllFilters} startIcon={<FilterListIcon />}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={clearAllFilters}
+                className="gap-1.5 mt-2"
+              >
+                <Filter className="h-4 w-4" />
                 Limpiar filtros
               </Button>
             }
@@ -1791,42 +1377,7 @@ export function Board() {
           onDragCancel={() => setActiveId(null)}
         >
           {swimlaneMode === 'none' ? (
-            <Box
-              sx={{
-                display: 'flex',
-                gap: 1.5,
-                overflowX: 'auto',
-                overflowY: 'hidden',
-                alignItems: 'stretch',
-                flex: 1,
-                minHeight: 0,
-                height: '100%',
-                px: 0.5,
-                pt: 0.25,
-                pb: 0.5,
-                '&::-webkit-scrollbar': { height: 8 },
-                '&::-webkit-scrollbar-track': {
-                  bgcolor: (t) =>
-                    t.palette.mode === 'dark'
-                      ? alpha(t.palette.common.white, 0.03)
-                      : alpha(t.palette.common.black, 0.03),
-                  borderRadius: 4,
-                },
-                '&::-webkit-scrollbar-thumb': {
-                  bgcolor: (t) =>
-                    t.palette.mode === 'dark'
-                      ? alpha(t.palette.common.white, 0.16)
-                      : alpha(t.palette.common.black, 0.16),
-                  borderRadius: 4,
-                  '&:hover': {
-                    bgcolor: (t) =>
-                      t.palette.mode === 'dark'
-                        ? alpha(t.palette.common.white, 0.28)
-                        : alpha(t.palette.common.black, 0.28),
-                  },
-                },
-              }}
-            >
+            <div className="flex gap-3 overflow-x-auto overflow-y-hidden items-stretch flex-1 min-h-0 h-full p-1 pb-2">
               {STATUSES.map((status) => (
                 <Column
                   key={status}
@@ -1844,73 +1395,54 @@ export function Board() {
                   defaultPriority={priorityFilter || undefined}
                 />
               ))}
-            </Box>
+            </div>
           ) : (
-            <Stack spacing={2} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', pr: 0.5, pb: 1 }}>
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1 pb-3">
               {swimlanes.map((lane) => {
                 const isLaneCollapsed = Boolean(collapsedLanes[lane.key])
                 return (
-                  <Box
+                  <div
                     key={lane.key}
-                    sx={{
-                      p: 1.5,
-                      borderRadius: `${COMPONENT.radiusCard}px`,
-                      bgcolor: (t) =>
-                        t.palette.mode === 'dark'
-                          ? alpha(t.palette.background.paper, 0.4)
-                          : alpha(t.palette.action.hover, 0.5),
-                      border: '1px solid',
-                      borderColor: 'divider',
-                    }}
+                    className="p-3 rounded-xl border border-border bg-card/60"
                   >
                     {/* Encabezado del carril horizontal */}
-                    <Stack
-                      direction="row"
-                      alignItems="center"
-                      spacing={1.25}
+                    <div
                       onClick={() => toggleCollapseLane(lane.key)}
-                      sx={{
-                        cursor: 'pointer',
-                        userSelect: 'none',
-                        pb: isLaneCollapsed ? 0 : 1.25,
-                        borderBottom: isLaneCollapsed ? 'none' : '1px solid',
-                        borderColor: 'divider',
-                        '&:hover': { opacity: 0.85 },
-                      }}
+                      className={cn(
+                        'flex items-center gap-2 cursor-pointer select-none transition-opacity hover:opacity-80',
+                        !isLaneCollapsed && 'pb-2.5 border-b border-border',
+                      )}
                     >
-                      <IconButton size="small">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-6 w-6 text-muted-foreground p-0"
+                        aria-label={`${isLaneCollapsed ? 'Expandir' : 'Colapsar'} carril ${lane.title}`}
+                      >
                         <motion.div
                           animate={{ rotate: isLaneCollapsed ? -90 : 0 }}
                           transition={{ type: 'spring', stiffness: 350, damping: 24 }}
-                          style={{ display: 'inline-flex', alignItems: 'center' }}
+                          className="flex items-center justify-center"
                         >
-                          <ExpandLessIcon fontSize="small" />
+                          <ChevronDown className="h-4 w-4" />
                         </motion.div>
-                      </IconButton>
+                      </Button>
+
                       {lane.color ? (
-                        <Box
-                          sx={{
-                            width: 10,
-                            height: 10,
-                            borderRadius: '50%',
-                            bgcolor: lane.color,
-                          }}
+                        <div
+                          className="w-2.5 h-2.5 rounded-full shadow-sm"
+                          style={{ backgroundColor: lane.color }}
                         />
                       ) : null}
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700, fontSize: '0.9375rem' }}>
+
+                      <span className="font-bold text-sm text-foreground">
                         {lane.title}
-                      </Typography>
-                      <Chip
-                        size="small"
-                        label={lane.tasks.length}
-                        sx={{
-                          fontFamily: mono,
-                          fontSize: '0.6875rem',
-                          height: 20,
-                          fontWeight: 600,
-                        }}
-                      />
-                    </Stack>
+                      </span>
+
+                      <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-muted text-muted-foreground">
+                        {lane.tasks.length}
+                      </span>
+                    </div>
 
                     {/* Columnas del carril */}
                     <AnimatePresence initial={false}>
@@ -1920,17 +1452,9 @@ export function Board() {
                           animate={{ height: 'auto', opacity: 1 }}
                           exit={{ height: 0, opacity: 0 }}
                           transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] as const }}
-                          style={{ overflow: 'hidden' }}
+                          className="overflow-hidden"
                         >
-                          <Box
-                            sx={{
-                              display: 'flex',
-                              gap: 1.5,
-                              overflowX: 'auto',
-                              alignItems: 'flex-start',
-                              pt: 1.5,
-                            }}
-                          >
+                          <div className="flex gap-3 overflow-x-auto items-start pt-3">
                             {STATUSES.map((status) => (
                               <Column
                                 key={status}
@@ -1961,25 +1485,25 @@ export function Board() {
                                 }
                               />
                             ))}
-                          </Box>
+                          </div>
                         </motion.div>
                       )}
                     </AnimatePresence>
-                  </Box>
+                  </div>
                 )
               })}
-            </Stack>
+            </div>
           )}
 
           <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' }}>
             {activeTask ? (
-              <Box sx={{ width: { xs: 280, sm: 300, md: 320 }, cursor: 'grabbing', filter: 'drop-shadow(0 14px 28px rgba(0,0,0,0.22))' }}>
+              <div className="w-[280px] sm:w-[300px] cursor-grabbing shadow-2xl rotate-1">
                 <TaskCard task={activeTask} onOpen={openTask} />
-              </Box>
+              </div>
             ) : null}
           </DragOverlay>
         </DndContext>
       )}
-    </Box>
+    </div>
   )
 }

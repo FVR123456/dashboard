@@ -1,21 +1,18 @@
 import type { ReactNode } from 'react'
-import Box from '@mui/material/Box'
-import Dialog from '@mui/material/Dialog'
-import DialogContent from '@mui/material/DialogContent'
-import DialogTitle from '@mui/material/DialogTitle'
-import Divider from '@mui/material/Divider'
-import IconButton from '@mui/material/IconButton'
-import Tooltip from '@mui/material/Tooltip'
-import { alpha, useTheme } from '@mui/material/styles'
-import ChecklistOutlinedIcon from '@mui/icons-material/ChecklistOutlined'
-import CloseIcon from '@mui/icons-material/Close'
-import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined'
-import KeyboardOutlinedIcon from '@mui/icons-material/KeyboardOutlined'
-import LightbulbOutlinedIcon from '@mui/icons-material/LightbulbOutlined'
-import ViewKanbanOutlinedIcon from '@mui/icons-material/ViewKanbanOutlined'
-import { Stack, Typography } from '@/components/ui'
-import { Kbd } from '@/components/ui/bits'
-import { COMPONENT, mono } from '@/theme'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Separator } from '@/components/ui/separator'
+import {
+  CheckSquare,
+  Compass,
+  Kanban,
+  Keyboard,
+  Lightbulb,
+} from 'lucide-react'
 
 interface ShortcutRow {
   keys: string[]
@@ -28,7 +25,7 @@ interface ShortcutSection {
   title: string
   subtitle?: string
   icon: ReactNode
-  accentColor?: string
+  accentClass: string
   items: ShortcutRow[]
 }
 
@@ -38,7 +35,6 @@ interface KeyboardShortcutsModalProps {
 }
 
 export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModalProps) {
-  const theme = useTheme()
   const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent)
   const modKey = isMac ? '⌘' : 'Ctrl'
 
@@ -47,8 +43,8 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
       id: 'general',
       title: 'Navegación general',
       subtitle: 'Acceso global desde cualquier vista',
-      icon: <ExploreOutlinedIcon fontSize="small" />,
-      accentColor: theme.palette.primary.main,
+      icon: <Compass className="w-4 h-4" />,
+      accentClass: 'text-primary bg-primary/10 border-primary/20',
       items: [
         { keys: [modKey, 'K'], label: 'Paleta de comandos y acciones rápidas' },
         { keys: ['/'], label: 'Búsqueda global' },
@@ -62,8 +58,8 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
       id: 'kanban',
       title: 'Tablero Kanban',
       subtitle: 'Al pasar el cursor sobre cualquier tarjeta',
-      icon: <ViewKanbanOutlinedIcon fontSize="small" />,
-      accentColor: theme.palette.info.main,
+      icon: <Kanban className="w-4 h-4" />,
+      accentClass: 'text-sky-500 bg-sky-500/10 border-sky-500/20',
       items: [
         { keys: ['Espacio'], label: 'Completar o desmarcar tarea' },
         { keys: ['E'], label: 'Edición rápida de título' },
@@ -76,8 +72,8 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
       id: 'tasks',
       title: 'Lista de Tareas',
       subtitle: 'Con el foco en una fila o seleccionada',
-      icon: <ChecklistOutlinedIcon fontSize="small" />,
-      accentColor: theme.palette.success.main,
+      icon: <CheckSquare className="w-4 h-4" />,
+      accentClass: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
       items: [
         { keys: ['Enter'], label: 'Ver detalle completo de la tarea' },
         { keys: ['Espacio'], label: 'Completar o desmarcar tarea' },
@@ -87,310 +83,141 @@ export function KeyboardShortcutsModal({ open, onClose }: KeyboardShortcutsModal
     },
   ]
 
-  const keycapSx = {
-    fontFamily: mono,
-    fontWeight: 700,
-    fontSize: '0.75rem',
-    minWidth: 24,
-    height: 24,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    px: 0.85,
-    py: 0,
-    borderRadius: `${COMPONENT.radiusChip}px`,
-    border: '1px solid',
-    borderColor: (t: typeof theme) =>
-      t.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.14)',
-    bgcolor: (t: typeof theme) =>
-      t.palette.mode === 'dark' ? alpha(t.palette.background.paper, 0.9) : alpha(t.palette.common.white, 0.95),
-    color: 'text.primary',
-    boxShadow: (t: typeof theme) =>
-      t.palette.mode === 'dark'
-        ? '0 1.5px 0 rgba(255, 255, 255, 0.08), 0 2px 4px rgba(0,0,0,0.4)'
-        : '0 1.5px 0 rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0,0,0,0.06)',
-  }
-
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      fullWidth
-      maxWidth="md"
-      slotProps={{
-        paper: {
-          elevation: 0,
-          sx: {
-            borderRadius: `${COMPONENT.radiusCard}px`,
-            bgcolor: (t) =>
-              t.palette.mode === 'dark'
-                ? alpha(t.palette.background.paper, 0.92)
-                : alpha(t.palette.background.paper, 0.96),
-            backdropFilter: COMPONENT.backdropBlur,
-            border: '1px solid',
-            borderColor: 'divider',
-            boxShadow: (t) =>
-              t.palette.mode === 'dark' ? COMPONENT.shadowDark.float : COMPONENT.shadowLight.float,
-            overflow: 'hidden',
-          },
-        },
-      }}
-    >
-      {/* Encabezado del diálogo */}
-      <DialogTitle
-        sx={{
-          p: { xs: 2, sm: 2.5 },
-          pb: 1.5,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <Stack direction="row" alignItems="center" spacing={1.5}>
-          <Box
-            sx={{
-              width: 38,
-              height: 38,
-              borderRadius: `${COMPONENT.radiusButton}px`,
-              bgcolor: (t) => alpha(t.palette.primary.main, 0.12),
-              color: 'primary.main',
-              display: 'grid',
-              placeItems: 'center',
-              boxShadow: (t) => `inset 0 0 0 1px ${alpha(t.palette.primary.main, 0.2)}`,
-            }}
-          >
-            <KeyboardOutlinedIcon />
-          </Box>
-          <Box>
-            <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-              Atajos de teclado
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              Atajos y combinaciones rápidas para moverte por la app como un profesional
-            </Typography>
-          </Box>
-        </Stack>
+    <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) onClose() }}>
+      <DialogContent className="max-w-3xl p-0 overflow-hidden sm:max-w-3xl gap-0 border border-border bg-card shadow-2xl">
+        {/* Encabezado del diálogo */}
+        <DialogHeader className="p-4 sm:p-6 pb-4 flex flex-row items-center justify-between text-left">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+              <Keyboard className="w-5 h-5" />
+            </div>
+            <div>
+              <DialogTitle className="text-base font-bold text-foreground">
+                Atajos de teclado
+              </DialogTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Atajos y combinaciones rápidas para moverte por la app como un profesional
+              </p>
+            </div>
+          </div>
+        </DialogHeader>
 
-        <Tooltip title="Cerrar (Esc)">
-          <IconButton size="small" onClick={onClose} aria-label="Cerrar modal de atajos">
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      </DialogTitle>
+        <Separator />
 
-      <Divider />
-
-      <DialogContent sx={{ p: { xs: 2, sm: 2.5 } }}>
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
-            gap: 2.5,
-            alignItems: 'start',
-          }}
-        >
-          {/* Columna Izquierda: Navegación general */}
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              p: 2,
-              borderRadius: `${COMPONENT.radiusDefault}px`,
-              border: '1px solid',
-              borderColor: 'divider',
-              bgcolor: (t) => alpha(t.palette.background.default, 0.4),
-            }}
-          >
-            {renderSectionHeader(sections[0])}
-            <Stack spacing={0.5} sx={{ mt: 1.5 }}>
-              {sections[0].items.map((item, idx) => (
-                <ShortcutItemRow key={idx} item={item} keycapSx={keycapSx} />
-              ))}
-            </Stack>
-          </Box>
-
-          {/* Columna Derecha: Tablero Kanban y Lista de Tareas */}
-          <Stack spacing={2.5}>
-            {/* Tablero Kanban */}
-            <Box
-              sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                p: 2,
-                borderRadius: `${COMPONENT.radiusDefault}px`,
-                border: '1px solid',
-                borderColor: 'divider',
-                bgcolor: (t) => alpha(t.palette.background.default, 0.4),
-              }}
-            >
-              {renderSectionHeader(sections[1])}
-              <Stack spacing={0.5} sx={{ mt: 1.5 }}>
-                {sections[1].items.map((item, idx) => (
-                  <ShortcutItemRow key={idx} item={item} keycapSx={keycapSx} />
+        <div className="p-4 sm:p-6 max-h-[70vh] overflow-y-auto space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+            {/* Columna Izquierda: Navegación general */}
+            <div className="flex flex-col p-4 rounded-xl border border-border bg-muted/20">
+              {renderSectionHeader(sections[0])}
+              <div className="mt-3 space-y-1">
+                {sections[0].items.map((item, idx) => (
+                  <ShortcutItemRow key={idx} item={item} />
                 ))}
-              </Stack>
-            </Box>
+              </div>
+            </div>
 
-            {/* Lista de Tareas */}
-            <Box
-              sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                p: 2,
-                borderRadius: `${COMPONENT.radiusDefault}px`,
-                border: '1px solid',
-                borderColor: 'divider',
-                bgcolor: (t) => alpha(t.palette.background.default, 0.4),
-              }}
-            >
-              {renderSectionHeader(sections[2])}
-              <Stack spacing={0.5} sx={{ mt: 1.5 }}>
-                {sections[2].items.map((item, idx) => (
-                  <ShortcutItemRow key={idx} item={item} keycapSx={keycapSx} />
-                ))}
-              </Stack>
-            </Box>
-          </Stack>
-        </Box>
+            {/* Columna Derecha: Tablero Kanban y Lista de Tareas */}
+            <div className="flex flex-col space-y-4">
+              {/* Tablero Kanban */}
+              <div className="flex flex-col p-4 rounded-xl border border-border bg-muted/20">
+                {renderSectionHeader(sections[1])}
+                <div className="mt-3 space-y-1">
+                  {sections[1].items.map((item, idx) => (
+                    <ShortcutItemRow key={idx} item={item} />
+                  ))}
+                </div>
+              </div>
 
-        {/* Banner de consejo Pro */}
-        <Box
-          sx={{
-            mt: 2.5,
-            p: 1.5,
-            borderRadius: `${COMPONENT.radiusDefault}px`,
-            bgcolor: (t) => alpha(t.palette.primary.main, 0.06),
-            border: '1px dashed',
-            borderColor: (t) => alpha(t.palette.primary.main, 0.25),
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-          }}
-        >
-          <Box
-            sx={{
-              display: 'flex',
-              color: 'primary.main',
-              flexShrink: 0,
-            }}
-          >
-            <LightbulbOutlinedIcon fontSize="small" />
-          </Box>
-          <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
-            <strong>Consejo:</strong> En la captura rápida (<Kbd sx={keycapSx}>N</Kbd>) puedes escribir directamente{' '}
-            <Kbd sx={keycapSx}>@proyecto</Kbd>, <Kbd sx={keycapSx}>!alta</Kbd> o <Kbd sx={keycapSx}>#etiqueta</Kbd> para clasificar la tarea sin tocar el ratón.
-          </Typography>
-        </Box>
+              {/* Lista de Tareas */}
+              <div className="flex flex-col p-4 rounded-xl border border-border bg-muted/20">
+                {renderSectionHeader(sections[2])}
+                <div className="mt-3 space-y-1">
+                  {sections[2].items.map((item, idx) => (
+                    <ShortcutItemRow key={idx} item={item} />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Banner de consejo Pro */}
+          <div className="p-3 rounded-lg bg-primary/5 border border-dashed border-primary/30 flex items-center gap-3">
+            <div className="text-primary shrink-0">
+              <Lightbulb className="w-4 h-4" />
+            </div>
+            <p className="text-xs text-muted-foreground flex-1 leading-relaxed">
+              <strong className="font-semibold text-foreground">Consejo:</strong> En la captura rápida (<KeyCap>N</KeyCap>) puedes escribir directamente{' '}
+              <KeyCap>@proyecto</KeyCap>, <KeyCap>!alta</KeyCap> o <KeyCap>#etiqueta</KeyCap> para clasificar la tarea sin tocar el ratón.
+            </p>
+          </div>
+        </div>
+
+        <Separator />
+
+        {/* Pie del modal */}
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3 bg-muted/40 text-xs text-muted-foreground">
+          <div className="flex items-center gap-1.5">
+            <span>Presiona</span>
+            <KeyCap>?</KeyCap>
+            <span>en cualquier momento para abrir esta guía</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <KeyCap>Esc</KeyCap>
+            <span>Cerrar</span>
+          </div>
+        </div>
       </DialogContent>
-
-      <Divider />
-
-      {/* Pie del modal */}
-      <Stack
-        direction="row"
-        justifyContent="space-between"
-        alignItems="center"
-        sx={{
-          px: { xs: 2, sm: 2.5 },
-          py: 1.25,
-          bgcolor: (t) => alpha(t.palette.background.default, 0.6),
-        }}
-      >
-        <Typography variant="caption" color="text.secondary">
-          Presiona <Kbd sx={keycapSx}>?</Kbd> en cualquier momento para abrir esta guía
-        </Typography>
-
-        <Stack direction="row" spacing={0.75} alignItems="center">
-          <Kbd sx={keycapSx}>Esc</Kbd>
-          <Typography variant="caption" color="text.secondary">
-            Cerrar
-          </Typography>
-        </Stack>
-      </Stack>
     </Dialog>
   )
 
   function renderSectionHeader(sec: ShortcutSection) {
-    const tone = sec.accentColor ?? theme.palette.primary.main
     return (
-      <Stack direction="row" alignItems="center" spacing={1.25}>
-        <Box
-          sx={{
-            width: 28,
-            height: 28,
-            borderRadius: `${COMPONENT.radiusChip}px`,
-            bgcolor: alpha(tone, 0.12),
-            color: tone,
-            display: 'grid',
-            placeItems: 'center',
-            flexShrink: 0,
-          }}
-        >
+      <div className="flex items-center gap-2.5">
+        <div className={`w-7 h-7 rounded-md border flex items-center justify-center shrink-0 ${sec.accentClass}`}>
           {sec.icon}
-        </Box>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+        </div>
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-foreground leading-tight">
             {sec.title}
-          </Typography>
-          {sec.subtitle ? (
-            <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+          </div>
+          {sec.subtitle && (
+            <div className="text-[11px] text-muted-foreground truncate">
               {sec.subtitle}
-            </Typography>
-          ) : null}
-        </Box>
-      </Stack>
+            </div>
+          )}
+        </div>
+      </div>
     )
   }
 }
 
-function ShortcutItemRow({
-  item,
-  keycapSx,
-}: {
-  item: ShortcutRow
-  keycapSx: object
-}) {
+function KeyCap({ children }: { children: ReactNode }) {
   return (
-    <Stack
-      direction="row"
-      justifyContent="space-between"
-      alignItems="center"
-      spacing={1.5}
-      sx={{
-        py: 0.65,
-        px: 1,
-        borderRadius: 1.5,
-        transition: `background-color ${COMPONENT.transitionFast}`,
-        '&:hover': {
-          bgcolor: (t) => alpha(t.palette.action.hover, 0.65),
-        },
-      }}
-    >
-      <Typography
-        variant="body2"
-        color="text.secondary"
-        sx={{
-          fontSize: '0.8125rem',
-          fontWeight: 500,
-          flex: 1,
-          pr: 1,
-        }}
-      >
-        {item.label}
-      </Typography>
+    <kbd className="font-mono font-bold text-[11px] min-w-5 h-5 px-1.5 inline-flex items-center justify-center rounded border border-border bg-background shadow-xs text-foreground">
+      {children}
+    </kbd>
+  )
+}
 
-      <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flexShrink: 0 }}>
+function ShortcutItemRow({ item }: { item: ShortcutRow }) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-1.5 px-2 rounded-md transition-colors hover:bg-muted/50">
+      <span className="text-xs font-medium text-muted-foreground flex-1">
+        {item.label}
+      </span>
+
+      <div className="flex items-center gap-1 shrink-0">
         {item.keys.map((k, idx) => (
-          <Box key={idx} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
-            <Kbd sx={keycapSx}>{k}</Kbd>
-            {idx < item.keys.length - 1 ? (
-              <Typography variant="caption" sx={{ color: 'text.disabled', fontWeight: 600, fontSize: '0.75rem' }}>
-                +
-              </Typography>
-            ) : null}
-          </Box>
+          <div key={idx} className="inline-flex items-center gap-1">
+            <KeyCap>{k}</KeyCap>
+            {idx < item.keys.length - 1 && (
+              <span className="text-muted-foreground/60 font-semibold text-[11px]">+</span>
+            )}
+          </div>
         ))}
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   )
 }

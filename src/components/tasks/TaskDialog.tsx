@@ -1,49 +1,68 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { addDays } from 'date-fns'
-import Autocomplete from '@mui/material/Autocomplete'
-import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
-import Checkbox from '@mui/material/Checkbox'
-import Chip from '@mui/material/Chip'
-import Dialog from '@mui/material/Dialog'
-import DialogActions from '@mui/material/DialogActions'
-import DialogContent from '@mui/material/DialogContent'
-import Divider from '@mui/material/Divider'
-import IconButton from '@mui/material/IconButton'
-import InputAdornment from '@mui/material/InputAdornment'
-import LinearProgress from '@mui/material/LinearProgress'
-import Menu from '@mui/material/Menu'
-import MenuItem from '@mui/material/MenuItem'
-import Paper from '@mui/material/Paper'
-import TextField from '@mui/material/TextField'
-import Tooltip from '@mui/material/Tooltip'
-import { Stack, Typography } from '@/components/ui'
-import { alpha } from '@mui/material/styles'
-import AddIcon from '@mui/icons-material/Add'
-import CheckBoxOutlinedIcon from '@mui/icons-material/CheckBoxOutlined'
-import CheckIcon from '@mui/icons-material/Check'
-import CloseIcon from '@mui/icons-material/Close'
-import ContentCopyIcon from '@mui/icons-material/ContentCopy'
-import DeleteIcon from '@mui/icons-material/DeleteOutlined'
-import EventRepeatIcon from '@mui/icons-material/EventRepeat'
-import HistoryIcon from '@mui/icons-material/History'
-import LinkIcon from '@mui/icons-material/Link'
-import OpenInNewIcon from '@mui/icons-material/OpenInNew'
-import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined'
-import PlayArrowIcon from '@mui/icons-material/PlayArrow'
-import StopIcon from '@mui/icons-material/Stop'
-import TimerOutlinedIcon from '@mui/icons-material/TimerOutlined'
+import { motion } from 'motion/react'
+import useMediaQuery from '@mui/material/useMediaQuery'
+import { addDays, startOfDay } from 'date-fns'
+import {
+  Plus,
+  CheckSquare,
+  Check,
+  X,
+  Copy,
+  Trash2,
+  CalendarClock,
+  History,
+  Link as LinkIcon,
+  ExternalLink,
+  Palette,
+  Play,
+  Square,
+  Timer,
+  Clock,
+  CheckCircle2,
+  StickyNote,
+} from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useAuth, useData, useFocusTimer, useToast } from '@/hooks'
 import { taskBranchSlug, taskCommitMessage } from '@/utils/gitSlug'
+import { sanitizeHttpUrl } from '@/utils/urls'
 import { formatMinutes } from '@/domain/metrics'
 import { RECURRENCE_LABEL } from '@/domain/recurrence'
 import { TRELLO_COVER_COLORS, useCardMeta } from '@/domain/cardMeta'
-import { COMPONENT, STATUS_COLOR, TYPOGRAPHY, mono } from '@/theme'
+import { STATUS_COLOR } from '@/theme'
+import { cn } from '@/lib/utils'
 import {
   PRIORITIES,
   PRIORITY_LABEL,
   STATUSES,
   STATUS_LABEL,
+  type Note,
   type Priority,
   type RecurrenceFreq,
   type Task,
@@ -64,6 +83,8 @@ export function TaskDialog({ taskId, onClose }: { taskId: string | null; onClose
     tasks,
     projects,
     resources,
+    notes,
+    noteUrls,
     updateTask,
     deleteTask,
     addTask,
@@ -79,9 +100,7 @@ export function TaskDialog({ taskId, onClose }: { taskId: string | null; onClose
   const task = tasks.find((t) => t.id === taskId) ?? null
   const [draft, setDraft] = useState<Task | null>(task)
   const [subtaskTitle, setSubtaskTitle] = useState('')
-  const [snoozeAnchor, setSnoozeAnchor] = useState<HTMLElement | null>(null)
-  const [slugAnchor, setSlugAnchor] = useState<HTMLElement | null>(null)
-  const [coverAnchor, setCoverAnchor] = useState<HTMLElement | null>(null)
+  const [tagInput, setTagInput] = useState('')
 
   // Enlaces vinculados y portada
   const { coverColor, setCover, links, addLink, removeLink } = useCardMeta(uid, taskId ?? '')
@@ -98,12 +117,11 @@ export function TaskDialog({ taskId, onClose }: { taskId: string | null; onClose
       dirtyKeysRef.current.clear()
       setDraft(task)
       setSubtaskTitle('')
+      setTagInput('')
       setNewLinkTitle('')
       setNewLinkUrl('')
       setSelectedResourceId('')
     } else if (task) {
-      // Si la tarea se actualizó externamente o por acción rápida (+15m, snooze),
-      // no sobreescribir los campos que el usuario está editando activamente.
       setDraft((cur) => {
         if (!cur) return task
         const merged: Task = { ...task }
@@ -130,19 +148,25 @@ export function TaskDialog({ taskId, onClose }: { taskId: string | null; onClose
   const handleAttachResource = (resId: string) => {
     const res = resources.find((r) => r.id === resId)
     if (!res) return
-    addLink({ title: res.title, url: res.url })
+    const safeUrl = sanitizeHttpUrl(res.url)
+    if (!safeUrl) {
+      notify('El recurso seleccionado no tiene una URL HTTP(S) válida', { severity: 'warning' })
+      return
+    }
+    addLink({ title: res.title, url: safeUrl })
     setSelectedResourceId('')
     notify(`Recurso "${res.title}" vinculado`, { severity: 'success' })
   }
 
   const handleAddCustomLink = () => {
     if (!newLinkUrl.trim()) return
-    let url = newLinkUrl.trim()
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      url = 'https://' + url
+    const safeUrl = sanitizeHttpUrl(newLinkUrl)
+    if (!safeUrl) {
+      notify('Introduce una URL válida (http:// o https://)', { severity: 'warning' })
+      return
     }
-    const title = newLinkTitle.trim() || url
-    addLink({ title, url })
+    const title = newLinkTitle.trim() || safeUrl
+    addLink({ title, url: safeUrl })
     setNewLinkTitle('')
     setNewLinkUrl('')
     notify('Enlace vinculado a la tarjeta', { severity: 'success' })
@@ -151,19 +175,16 @@ export function TaskDialog({ taskId, onClose }: { taskId: string | null; onClose
   const snooze = (newDueAt: string | null) => {
     updateTask(task.id, { dueAt: newDueAt })
     set({ dueAt: newDueAt })
-    setSnoozeAnchor(null)
   }
 
   const snoozeTo = (daysFromNow: number) => {
-    const d = addDays(new Date(), daysFromNow)
-    d.setHours(9, 0, 0, 0)
+    const d = startOfDay(addDays(new Date(), daysFromNow))
     snooze(d.toISOString())
   }
 
   const copySlug = (slug: string) => {
     navigator.clipboard.writeText(slug)
     notify('Copiado: ' + slug, { severity: 'success' })
-    setSlugAnchor(null)
   }
 
   const handleDuplicate = () => {
@@ -192,350 +213,374 @@ export function TaskDialog({ taskId, onClose }: { taskId: string | null; onClose
     subtasks.length > 0 ? Math.round((doneCount / subtasks.length) * 100) : 0
 
   return (
-    <Dialog
-      open={Boolean(taskId)}
-      onClose={onClose}
-      fullWidth
-      maxWidth="md"
-      scroll="paper"
-      slotProps={{
-        paper: {
-          sx: {
-            borderRadius: `${COMPONENT.radiusCard}px`,
-            overflow: 'hidden',
-          },
-        },
-      }}
-    >
-      {/* Banner de Portada Trello */}
-      {coverColor ? (
-        <Box
-          sx={{
-            height: 60,
-            bgcolor: coverColor,
-            width: '100%',
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'flex-end',
-            justifyContent: 'flex-end',
-            p: 1.5,
-          }}
-        >
-          <Button
-            size="small"
-            variant="contained"
-            startIcon={<PaletteOutlinedIcon sx={{ fontSize: 16 }} />}
-            onClick={(e) => setCoverAnchor(e.currentTarget)}
-            sx={{
-              bgcolor: 'rgba(0,0,0,0.45)',
-              backdropFilter: 'blur(4px)',
-              color: '#fff',
-              fontSize: '0.75rem',
-              '&:hover': { bgcolor: 'rgba(0,0,0,0.65)' },
-            }}
+    <Dialog open={Boolean(taskId)} onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent className="sm:max-w-4xl lg:max-w-5xl w-[95vw] max-h-[90vh] flex flex-col p-0 gap-0 border-border bg-background sm:rounded-xl overflow-hidden shadow-2xl">
+        <DialogHeader className="sr-only">
+          <DialogTitle>Detalle de la tarjeta: {draft.title}</DialogTitle>
+          <DialogDescription>Edita los detalles, etiquetas, fechas y subtareas</DialogDescription>
+        </DialogHeader>
+
+        {/* Banner de Portada Trello */}
+        {coverColor ? (
+          <div
+            className="h-16 w-full relative flex items-end justify-end p-2.5 shrink-0"
+            style={{ backgroundColor: coverColor }}
           >
-            Cambiar portada
-          </Button>
-        </Box>
-      ) : null}
-
-      <Box sx={{ p: 2.5, pb: 1, position: 'relative' }}>
-        <IconButton
-          onClick={onClose}
-          aria-label="Cerrar"
-          sx={{ position: 'absolute', right: 14, top: 14 }}
-        >
-          <CloseIcon fontSize="small" />
-        </IconButton>
-
-        <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.5 }}>
-          <Typography variant="overline" color="text.secondary">
-            En la lista
-          </Typography>
-          <Chip
-            size="small"
-            label={STATUS_LABEL[draft.status]}
-            sx={{
-              height: 20,
-              fontSize: '0.6875rem',
-              fontWeight: 600,
-              bgcolor: alpha(STATUS_COLOR[draft.status], 0.15),
-              color: STATUS_COLOR[draft.status],
-            }}
-          />
-        </Stack>
-
-        <TextField
-          value={draft.title}
-          onChange={(e) => set({ title: e.target.value })}
-          fullWidth
-          variant="standard"
-          placeholder="Título de la tarjeta"
-          slotProps={{
-            input: {
-              disableUnderline: false,
-              sx: {
-                fontSize: TYPOGRAPHY.title.fontSize,
-                fontWeight: 600,
-                lineHeight: 1.3,
-                pb: 0.5,
-              },
-            },
-          }}
-        />
-      </Box>
-
-      <DialogContent dividers sx={{ p: { xs: 2, sm: 3 } }}>
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', md: '1fr 220px' },
-            gap: 3,
-            alignItems: 'start',
-          }}
-        >
-          {/* Columna Principal Izquierda (Contenido) */}
-          <Stack spacing={2.5}>
-            {/* Campos principales: Estado, Prioridad, Proyecto */}
-            <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
-              <TextField
-                select
-                label="Estado"
-                value={draft.status}
-                onChange={(e) => set({ status: e.target.value as TaskStatus })}
-                slotProps={{ select: { displayEmpty: true } }}
-              >
-                {STATUSES.map((s) => (
-                  <MenuItem key={s} value={s}>
-                    {STATUS_LABEL[s]}
-                  </MenuItem>
-                ))}
-              </TextField>
-
-              <TextField
-                select
-                label="Prioridad"
-                value={draft.priority}
-                onChange={(e) => set({ priority: e.target.value as Priority })}
-                slotProps={{ select: { displayEmpty: true } }}
-              >
-                {PRIORITIES.map((p) => (
-                  <MenuItem key={p} value={p}>
-                    {PRIORITY_LABEL[p]}
-                  </MenuItem>
-                ))}
-              </TextField>
-
-              <TextField
-                select
-                label="Proyecto"
-                value={draft.projectId ?? ''}
-                onChange={(e) => set({ projectId: e.target.value || null })}
-                slotProps={{ select: { displayEmpty: true } }}
-              >
-                <MenuItem value="">Sin proyecto</MenuItem>
-                {projects
-                  .filter((p) => !p.archived)
-                  .map((p) => (
-                    <MenuItem key={p.id} value={p.id}>
-                      <Box
-                        component="span"
-                        sx={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: '2px',
-                          bgcolor: p.color,
-                          display: 'inline-block',
-                          mr: 1,
-                        }}
-                      />
-                      {p.name}
-                    </MenuItem>
-                  ))}
-              </TextField>
-
-              <Stack direction="row" spacing={1} alignItems="center">
-                <TextField
-                  label="Vence"
-                  type="datetime-local"
-                  value={toLocalInput(draft.dueAt)}
-                  onChange={(e) =>
-                    set({ dueAt: e.target.value ? new Date(e.target.value).toISOString() : null })
-                  }
-                  slotProps={{ inputLabel: { shrink: true } }}
-                  sx={{ flex: 1 }}
-                />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
                 <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<EventRepeatIcon fontSize="small" />}
-                  onClick={(e) => setSnoozeAnchor(e.currentTarget)}
+                  size="sm"
+                  variant="secondary"
+                  className="bg-black/50 text-white hover:bg-black/70 backdrop-blur-sm text-xs h-7 gap-1.5"
                 >
-                  Posponer
+                  <Palette className="h-3.5 w-3.5" />
+                  Cambiar portada
                 </Button>
-              </Stack>
-              <Menu
-                anchorEl={snoozeAnchor}
-                open={Boolean(snoozeAnchor)}
-                onClose={() => setSnoozeAnchor(null)}
-              >
-                <MenuItem onClick={() => snoozeTo(1)}>Mañana 9:00</MenuItem>
-                <MenuItem onClick={() => snoozeTo(3)}>En 3 dias</MenuItem>
-                <MenuItem onClick={() => snoozeTo(7)}>La proxima semana</MenuItem>
-                <MenuItem onClick={() => snooze(null)}>Quitar fecha</MenuItem>
-              </Menu>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56 p-3">
+                <p className="text-xs font-semibold mb-2">Color de Portada</p>
+                <div className="flex flex-wrap gap-2">
+                  <SimpleTooltip content="Sin portada">
+                    <button
+                      type="button"
+                      onClick={() => setCover(null)}
+                      className={cn(
+                        'w-7 h-7 rounded-full border-2 border-dashed border-border hover:border-primary flex items-center justify-center transition-colors cursor-pointer',
+                        !coverColor && 'border-primary text-primary',
+                      )}
+                    >
+                      {!coverColor && <Check className="h-3.5 w-3.5" />}
+                    </button>
+                  </SimpleTooltip>
+                  {TRELLO_COVER_COLORS.map((c) => {
+                    const active = coverColor === c.value
+                    return (
+                      <SimpleTooltip key={c.value} content={c.name}>
+                        <button
+                          type="button"
+                          onClick={() => setCover(c.value)}
+                          className="w-7 h-7 rounded-full flex items-center justify-center transition-transform hover:scale-110 shadow-sm cursor-pointer"
+                          style={{
+                            backgroundColor: c.value,
+                            boxShadow: active ? `0 0 0 2px var(--background), 0 0 0 4px ${c.value}` : undefined,
+                          }}
+                        >
+                          {active && <Check className="h-3.5 w-3.5 text-white" />}
+                        </button>
+                      </SimpleTooltip>
+                    )
+                  })}
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ) : null}
 
-              <TextField
-                select
-                label="Repeticion"
-                value={draft.recurrence?.freq ?? ''}
-                onChange={(e) =>
-                  set({
-                    recurrence: e.target.value
-                      ? { freq: e.target.value as RecurrenceFreq, interval: draft.recurrence?.interval ?? 1 }
-                      : null,
-                  })
-                }
-                helperText="Al completarla se crea la siguiente"
-              >
-                <MenuItem value="">No se repite</MenuItem>
-                {(Object.keys(RECURRENCE_LABEL) as RecurrenceFreq[]).map((f) => (
-                  <MenuItem key={f} value={f}>
-                    {RECURRENCE_LABEL[f]}
-                  </MenuItem>
-                ))}
-              </TextField>
+        {/* Encabezado y Título */}
+        <div className="p-6 pb-3 shrink-0">
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              En la lista
+            </span>
+            <span
+              className="px-2 py-0.5 rounded text-xs font-semibold tracking-wide"
+              style={{
+                backgroundColor: `${STATUS_COLOR[draft.status]}20`,
+                color: STATUS_COLOR[draft.status],
+              }}
+            >
+              {STATUS_LABEL[draft.status]}
+            </span>
+          </div>
 
-              <TextField
-                label="Estimacion"
-                type="number"
-                value={draft.estimateMin ?? ''}
-                onChange={(e) => set({ estimateMin: e.target.value ? Number(e.target.value) : null })}
-                slotProps={{
-                  input: { endAdornment: <InputAdornment position="end">min</InputAdornment> },
-                  htmlInput: { min: 0, step: 15 },
-                }}
-              />
-            </Box>
+          <input
+            type="text"
+            value={draft.title}
+            onChange={(e) => set({ title: e.target.value })}
+            placeholder="Título de la tarjeta"
+            className="w-full text-xl font-bold bg-transparent border-0 border-b border-border/80 pb-1.5 focus:outline-none focus:border-primary text-foreground placeholder:text-muted-foreground transition-colors"
+          />
+        </div>
+
+        {/* Cuerpo Principal del Modal */}
+        <div className="p-6 border-y border-border flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_240px] gap-8 items-start">
+          {/* Columna Principal Izquierda */}
+          <div className="space-y-6 min-w-0">
+            {/* Campos principales: Estado, Prioridad, Proyecto, Vence, Repetición, Estimación */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <label className="text-xs font-medium text-muted-foreground">Estado</label>
+                <Select value={draft.status} onValueChange={(v) => set({ status: v as TaskStatus })}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STATUSES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {STATUS_LABEL[s]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5 min-w-0">
+                <label className="text-xs font-medium text-muted-foreground">Prioridad</label>
+                <Select value={draft.priority} onValueChange={(v) => set({ priority: v as Priority })}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PRIORITIES.map((p) => (
+                      <SelectItem key={p} value={p}>
+                        {PRIORITY_LABEL[p]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5 min-w-0">
+                <label className="text-xs font-medium text-muted-foreground">Proyecto</label>
+                <Select
+                  value={draft.projectId ?? '__none__'}
+                  onValueChange={(v) => set({ projectId: v === '__none__' ? null : v })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">Sin proyecto</SelectItem>
+                    {projects
+                      .filter((p) => !p.archived)
+                      .map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-muted-foreground">Vence</label>
+                  {draft.dueAt ? (
+                    <button
+                      type="button"
+                      onClick={() => snooze(null)}
+                      className="text-[11px] text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                    >
+                      Quitar fecha
+                    </button>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Input
+                    type="datetime-local"
+                    value={toLocalInput(draft.dueAt)}
+                    onChange={(e) =>
+                      set({ dueAt: e.target.value ? new Date(e.target.value).toISOString() : null })
+                    }
+                    className="flex-1 min-w-0 text-xs"
+                  />
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button size="sm" variant="outline" className="h-9 px-2 text-xs gap-1 shrink-0">
+                        <CalendarClock className="h-3.5 w-3.5" />
+                        Posponer
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => snoozeTo(0)}>Hoy</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => snoozeTo(1)}>Mañana</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => snoozeTo(3)}>En 3 días</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => snoozeTo(7)}>La próxima semana</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => snooze(null)} className="text-destructive">
+                        Quitar fecha
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">Repetición</label>
+                <Select
+                  value={draft.recurrence?.freq ?? '__none__'}
+                  onValueChange={(v) =>
+                    set({
+                      recurrence:
+                        v === '__none__'
+                          ? null
+                          : { freq: v as RecurrenceFreq, interval: draft.recurrence?.interval ?? 1 },
+                    })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">No se repite</SelectItem>
+                    {(Object.keys(RECURRENCE_LABEL) as RecurrenceFreq[]).map((f) => (
+                      <SelectItem key={f} value={f}>
+                        {RECURRENCE_LABEL[f]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-[11px] text-muted-foreground">Al completarla se crea la siguiente</p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">Estimación</label>
+                <div className="relative">
+                  <Input
+                    type="number"
+                    min={0}
+                    step={15}
+                    value={draft.estimateMin ?? ''}
+                    onChange={(e) => set({ estimateMin: e.target.value ? Number(e.target.value) : null })}
+                    placeholder="Minutos"
+                    className="pr-10"
+                  />
+                  <span className="absolute right-3 top-2.5 text-xs text-muted-foreground pointer-events-none">
+                    min
+                  </span>
+                </div>
+              </div>
+            </div>
 
             {/* Etiquetas */}
-            <Autocomplete
-              multiple
-              freeSolo
-              size="small"
-              options={allTags}
-              value={draft.tags}
-              onChange={(_, value) =>
-                set({ tags: value.map((v) => v.toString().trim().toLowerCase()).filter(Boolean) })
-              }
-              renderValue={(value, getItemProps) =>
-                value.map((option, index) => (
-                  <Chip size="small" label={'#' + option} {...getItemProps({ index })} key={option} />
-                ))
-              }
-              renderInput={(params) => (
-                <TextField {...params} label="Etiquetas" placeholder="Añadir etiquetas (#dev, #bug...)" />
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Etiquetas
+              </label>
+              <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-md border border-input bg-background min-h-[42px]">
+                {draft.tags.map((tag) => (
+                  <Badge key={tag} variant="secondary" className="gap-1 pr-1 text-xs">
+                    #{tag}
+                    <button
+                      type="button"
+                      onClick={() => set({ tags: draft.tags.filter((t) => t !== tag) })}
+                      className="hover:text-destructive rounded-full p-0.5 cursor-pointer"
+                      aria-label={`Eliminar etiqueta ${tag}`}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ))}
+                <input
+                  type="text"
+                  placeholder={draft.tags.length === 0 ? 'Añadir etiquetas (#dev, #bug...)' : 'Añadir...'}
+                  value={tagInput}
+                  onChange={(e) => setTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.key === 'Enter' || e.key === ',') && tagInput.trim()) {
+                      e.preventDefault()
+                      const clean = tagInput.trim().replace(/^#/, '').toLowerCase()
+                      if (clean && !draft.tags.includes(clean)) {
+                        set({ tags: [...draft.tags, clean] })
+                      }
+                      setTagInput('')
+                    }
+                  }}
+                  className="flex-1 min-w-[130px] bg-transparent text-sm focus:outline-none placeholder:text-muted-foreground px-1"
+                />
+              </div>
+              {allTags.filter((t) => !draft.tags.includes(t)).length > 0 && (
+                <div className="flex flex-wrap gap-1 items-center pt-1">
+                  <span className="text-[11px] text-muted-foreground">Sugerencias:</span>
+                  {allTags
+                    .filter((t) => !draft.tags.includes(t))
+                    .slice(0, 6)
+                    .map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => set({ tags: [...draft.tags, tag] })}
+                        className="text-[11px] px-1.5 py-0.5 rounded bg-muted hover:bg-muted/80 text-muted-foreground transition-colors cursor-pointer"
+                      >
+                        +{tag}
+                      </button>
+                    ))}
+                </div>
               )}
-            />
+            </div>
 
             {/* Descripción / Notas */}
-            <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Descripción / Notas
-              </Typography>
-              <TextField
+              </label>
+              <Textarea
                 placeholder="Añade una descripción más detallada o notas técnicas..."
                 value={draft.notes}
                 onChange={(e) => set({ notes: e.target.value })}
-                multiline
-                minRows={3}
-                maxRows={10}
-                fullWidth
+                rows={4}
+                className="bg-background"
               />
-            </Box>
+            </div>
 
             {/* Checklists / Lista de verificación estilo Trello */}
-            <Box>
-              <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
-                <CheckBoxOutlinedIcon fontSize="small" color="primary" />
-                <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                  Lista de tareas
-                </Typography>
-                <Box sx={{ flex: 1 }} />
-                <Typography
-                  variant="caption"
-                  sx={{
-                    fontFamily: mono,
-                    fontVariantNumeric: 'tabular-nums',
-                    fontFeatureSettings: '"tnum" 1',
-                    fontWeight: 600,
-                  }}
-                >
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-primary">
+                  <CheckSquare className="h-4 w-4" />
+                  <span className="text-sm font-semibold text-foreground">Lista de tareas</span>
+                </div>
+                <span className="font-mono text-xs font-semibold text-muted-foreground">
                   {checklistPercent}%
-                </Typography>
-              </Stack>
+                </span>
+              </div>
 
-              <LinearProgress
-                variant="determinate"
-                value={checklistPercent}
-                sx={{
-                  height: 6,
-                  borderRadius: 999,
-                  mb: 1.5,
-                  '& .MuiLinearProgress-bar': {
-                    bgcolor: checklistPercent === 100 ? 'success.main' : 'primary.main',
-                  },
-                }}
-              />
+              <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
+                <div
+                  className={cn(
+                    'h-full rounded-full transition-all duration-300',
+                    checklistPercent === 100 ? 'bg-emerald-500' : 'bg-primary',
+                  )}
+                  style={{ width: `${checklistPercent}%` }}
+                />
+              </div>
 
-              <Stack spacing={0.5}>
+              <div className="space-y-1 pt-1">
                 {subtasks.map((s) => (
-                  <Stack
+                  <div
                     key={s.id}
-                    direction="row"
-                    alignItems="center"
-                    spacing={0.75}
-                    sx={{
-                      p: 0.5,
-                      borderRadius: `${COMPONENT.radiusButton}px`,
-                      '&:hover': { bgcolor: 'action.hover' },
-                      '&:hover .subtask-del': { opacity: 1 },
-                    }}
+                    className="flex items-center gap-2 p-1.5 rounded-md hover:bg-muted/50 group transition-colors"
                   >
                     <Checkbox
-                      size="small"
                       checked={Boolean(s.completedAt)}
-                      onChange={() => toggleDone(s.id)}
-                      slotProps={{ input: { 'aria-label': `Completar ${s.title}` } }}
-                      sx={{ p: 0.25 }}
+                      onCheckedChange={() => toggleDone(s.id)}
+                      aria-label={`Completar ${s.title}`}
+                      className="h-4 w-4"
                     />
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        flex: 1,
-                        textDecoration: s.completedAt ? 'line-through' : 'none',
-                        color: s.completedAt ? 'text.secondary' : 'text.primary',
-                      }}
+                    <span
+                      className={cn(
+                        'flex-1 text-sm transition-colors',
+                        s.completedAt ? 'line-through text-muted-foreground' : 'text-foreground',
+                      )}
                     >
                       {s.title}
-                    </Typography>
-                    <IconButton
-                      size="small"
-                      className="subtask-del"
-                      aria-label="Eliminar subtarea"
+                    </span>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
                       onClick={() => deleteTask(s.id)}
-                      sx={{ opacity: 0, transition: 'opacity 120ms ease' }}
+                      aria-label={`Eliminar subtarea ${s.title}`}
                     >
-                      <DeleteIcon sx={{ fontSize: 16 }} />
-                    </IconButton>
-                  </Stack>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 ))}
-              </Stack>
+              </div>
 
-              <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-                <TextField
-                  fullWidth
-                  size="small"
+              <div className="flex items-center gap-2 pt-1">
+                <Input
+                  size={1}
                   placeholder="Añadir un elemento a la lista..."
                   value={subtaskTitle}
                   onChange={(e) => setSubtaskTitle(e.target.value)}
@@ -551,11 +596,11 @@ export function TaskDialog({ taskId, onClose }: { taskId: string | null; onClose
                       setSubtaskTitle('')
                     }
                   }}
+                  className="flex-1 h-8 text-xs"
                 />
                 <Button
-                  size="small"
-                  variant="outlined"
-                  startIcon={<AddIcon />}
+                  size="sm"
+                  variant="outline"
                   disabled={!subtaskTitle.trim()}
                   onClick={() => {
                     addTask({
@@ -566,137 +611,90 @@ export function TaskDialog({ taskId, onClose }: { taskId: string | null; onClose
                     })
                     setSubtaskTitle('')
                   }}
+                  className="h-8 gap-1 text-xs shrink-0"
                 >
+                  <Plus className="h-3.5 w-3.5" />
                   Añadir
                 </Button>
-              </Stack>
-            </Box>
+              </div>
+            </div>
 
             {/* Recursos y Enlaces vinculados estilo Hub */}
-            <Box sx={{ pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
-              <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.5 }}>
-                <LinkIcon fontSize="small" color="primary" />
-                <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                  Recursos y Enlaces vinculados
-                </Typography>
-                <Chip
-                  size="small"
-                  label={links.length}
-                  sx={{
-                    fontFamily: mono,
-                    fontVariantNumeric: 'tabular-nums',
-                    fontFeatureSettings: '"tnum" 1',
-                    borderRadius: `${COMPONENT.radiusChip}px`,
-                    height: 20,
-                    fontSize: '0.6875rem',
-                  }}
-                />
-              </Stack>
+            <div className="pt-4 border-t border-border space-y-3">
+              <div className="flex items-center gap-2">
+                <LinkIcon className="h-4 w-4 text-primary" />
+                <span className="text-sm font-semibold text-foreground">Recursos y Enlaces vinculados</span>
+                <Badge variant="outline" className="font-mono text-xs h-5 px-1.5">
+                  {links.length}
+                </Badge>
+              </div>
 
               {/* Lista de enlaces actuales */}
               {links.length > 0 ? (
-                <Stack spacing={0.75} sx={{ mb: 1.5 }}>
+                <div className="space-y-1.5">
                   {links.map((link) => (
-                    <Paper
+                    <div
                       key={link.id}
-                      variant="outlined"
-                      sx={{
-                        p: 1,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 1,
-                        bgcolor: 'background.paper',
-                        borderRadius: `${COMPONENT.radiusButton}px`,
-                        '&:hover': { borderColor: 'primary.main' },
-                      }}
+                      className="p-2 rounded-lg border border-border bg-card flex items-center justify-between gap-2 hover:border-primary/50 transition-colors"
                     >
-                      <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0, flex: 1 }}>
-                        <OpenInNewIcon fontSize="small" sx={{ color: 'text.secondary', flexShrink: 0 }} />
-                        <Box
-                          component="a"
-                          href={link.url}
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <ExternalLink className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                        <a
+                          href={sanitizeHttpUrl(link.url) || undefined}
                           target="_blank"
                           rel="noopener noreferrer"
-                          sx={{
-                            textDecoration: 'none',
-                            color: 'inherit',
-                            maxWidth: { xs: '60%', sm: '70%' },
-                          }}
+                          className="font-semibold text-sm text-primary hover:underline truncate max-w-[65%]"
                         >
-                          <Typography
-                            variant="body2"
-                            sx={{
-                              fontWeight: 600,
-                              color: 'primary.main',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              '&:hover': { textDecoration: 'underline' },
-                            }}
-                          >
-                            {link.title}
-                          </Typography>
-                        </Box>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            display: { xs: 'none', sm: 'inline' },
-                          }}
-                        >
+                          {link.title}
+                        </a>
+                        <span className="text-xs text-muted-foreground truncate hidden sm:inline">
                           {link.url}
-                        </Typography>
-                      </Stack>
-                      <IconButton
-                        size="small"
+                        </span>
+                      </div>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-6 w-6 text-muted-foreground hover:text-foreground"
                         onClick={() => removeLink(link.id)}
                         aria-label={`Desvincular ${link.title}`}
                       >
-                        <CloseIcon sx={{ fontSize: 16 }} />
-                      </IconButton>
-                    </Paper>
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   ))}
-                </Stack>
+                </div>
               ) : null}
 
               {/* Formulario para vincular recurso del Hub o enlace personalizado */}
-              <Stack spacing={1}>
+              <div className="space-y-2">
                 {resources.length > 0 ? (
-                  <TextField
-                    select
-                    size="small"
-                    fullWidth
-                    label="Vincular desde el Hub de Enlaces"
-                    value={selectedResourceId}
-                    onChange={(e) => {
-                      if (e.target.value) handleAttachResource(e.target.value)
+                  <Select
+                    value={selectedResourceId || ''}
+                    onValueChange={(v) => {
+                      if (v) handleAttachResource(v)
                     }}
                   >
-                    <MenuItem value="">
-                      <em>Selecciona un recurso guardado...</em>
-                    </MenuItem>
-                    {resources.map((res) => (
-                      <MenuItem key={res.id} value={res.id}>
-                        {res.title} ({res.url})
-                      </MenuItem>
-                    ))}
-                  </TextField>
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue placeholder="Vincular desde el Hub de Enlaces..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {resources.map((res) => (
+                        <SelectItem key={res.id} value={res.id} className="text-xs">
+                          {res.title} ({res.url})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 ) : null}
 
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                  <TextField
-                    size="small"
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Input
                     placeholder="Título del enlace (ej. Figma, PR...)"
                     value={newLinkTitle}
                     onChange={(e) => setNewLinkTitle(e.target.value)}
-                    sx={{ flex: 1 }}
+                    className="h-8 text-xs flex-1"
                   />
-                  <TextField
-                    size="small"
+                  <Input
                     placeholder="URL (https://...)"
                     value={newLinkUrl}
                     onChange={(e) => setNewLinkUrl(e.target.value)}
@@ -706,108 +704,152 @@ export function TaskDialog({ taskId, onClose }: { taskId: string | null; onClose
                         handleAddCustomLink()
                       }
                     }}
-                    sx={{ flex: 1.5 }}
+                    className="h-8 text-xs sm:flex-[1.5]"
                   />
                   <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<AddIcon fontSize="small" />}
+                    size="sm"
+                    variant="outline"
                     disabled={!newLinkUrl.trim()}
                     onClick={handleAddCustomLink}
+                    className="h-8 text-xs gap-1 shrink-0"
                   >
+                    <Plus className="h-3.5 w-3.5" />
                     Vincular
                   </Button>
-                </Stack>
-              </Stack>
-            </Box>
+                </div>
+              </div>
+            </div>
 
             {/* Registro de tiempo */}
-            <Box sx={{ pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
-              <Stack direction="row" alignItems="center" spacing={1}>
-                <TimerOutlinedIcon fontSize="small" sx={{ color: 'text.secondary' }} />
-                <Typography variant="body2" color="text.secondary">
-                  Tiempo registrado
-                </Typography>
-                <Typography sx={{ fontFamily: mono, fontWeight: 600 }}>
+            <div className="pt-4 border-t border-border flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 text-muted-foreground mr-1">
+                <Timer className="h-4 w-4" />
+                <span className="text-xs">Tiempo registrado:</span>
+                <span className="font-mono text-xs font-semibold text-foreground">
                   {formatMinutes(task.spentMin)}
-                </Typography>
-                <Box sx={{ flex: 1 }} />
+                </span>
+              </div>
+              <div className="flex items-center gap-1 ml-auto">
                 {[15, 30, 60].map((m) => (
-                  <Button key={m} size="small" variant="outlined" onClick={() => logTime(task.id, m)}>
+                  <Button
+                    key={m}
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => logTime(task.id, m)}
+                  >
                     +{m}m
                   </Button>
                 ))}
-                <Tooltip title="Quitar 15 min">
-                  <span>
-                    <Button
-                      size="small"
-                      variant="text"
-                      disabled={task.spentMin === 0}
-                      onClick={() => logTime(task.id, -15)}
-                    >
-                      -15m
-                    </Button>
-                  </span>
-                </Tooltip>
-              </Stack>
-            </Box>
-          </Stack>
+                <SimpleTooltip content="Quitar 15 min">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={task.spentMin === 0}
+                    className="h-7 px-2 text-xs text-muted-foreground"
+                    onClick={() => logTime(task.id, -15)}
+                  >
+                    -15m
+                  </Button>
+                </SimpleTooltip>
+              </div>
+            </div>
+
+            {/* Notas rápidas del proyecto */}
+            {draft.projectId ? (
+              <ProjectNotesPreview
+                notes={notes.filter((n) => n.projectId === draft.projectId && !n.archived)}
+                noteUrls={noteUrls}
+              />
+            ) : null}
+          </div>
 
           {/* Columna Lateral Derecha (Acciones estilo Trello) */}
-          <Stack spacing={2} sx={{ width: '100%' }}>
-            <Box>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block', mb: 1, fontWeight: 600, textTransform: 'uppercase' }}
-              >
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                 Añadir a la tarjeta
-              </Typography>
-              <Stack spacing={1}>
-                <Button
-                  fullWidth
-                  variant="outlined"
-                  size="small"
-                  color="inherit"
-                  startIcon={<PaletteOutlinedIcon fontSize="small" />}
-                  onClick={(e) => setCoverAnchor(e.currentTarget)}
-                  sx={{ justifyContent: 'flex-start', textAlign: 'left' }}
-                >
-                  {coverColor ? 'Cambiar Portada' : 'Portada'}
-                </Button>
+              </p>
+              <div className="space-y-1.5">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full justify-start gap-2 h-8 text-xs font-medium"
+                    >
+                      <Palette className="h-3.5 w-3.5" />
+                      {coverColor ? 'Cambiar Portada' : 'Portada'}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-56 p-3">
+                    <p className="text-xs font-semibold mb-2">Color de Portada</p>
+                    <div className="flex flex-wrap gap-2">
+                      <SimpleTooltip content="Sin portada">
+                        <button
+                          type="button"
+                          onClick={() => setCover(null)}
+                          className={cn(
+                            'w-7 h-7 rounded-full border-2 border-dashed border-border hover:border-primary flex items-center justify-center transition-colors cursor-pointer',
+                            !coverColor && 'border-primary text-primary',
+                          )}
+                        >
+                          {!coverColor && <Check className="h-3.5 w-3.5" />}
+                        </button>
+                      </SimpleTooltip>
+                      {TRELLO_COVER_COLORS.map((c) => {
+                        const active = coverColor === c.value
+                        return (
+                          <SimpleTooltip key={c.value} content={c.name}>
+                            <button
+                              type="button"
+                              onClick={() => setCover(c.value)}
+                              className="w-7 h-7 rounded-full flex items-center justify-center transition-transform hover:scale-110 shadow-sm cursor-pointer"
+                              style={{
+                                backgroundColor: c.value,
+                                boxShadow: active ? `0 0 0 2px var(--background), 0 0 0 4px ${c.value}` : undefined,
+                              }}
+                            >
+                              {active && <Check className="h-3.5 w-3.5 text-white" />}
+                            </button>
+                          </SimpleTooltip>
+                        )
+                      })}
+                    </div>
+                  </DropdownMenuContent>
+                </DropdownMenu>
 
-                <Button
-                  fullWidth
-                  variant="outlined"
-                  size="small"
-                  color="inherit"
-                  startIcon={<ContentCopyIcon fontSize="small" />}
-                  onClick={(e) => setSlugAnchor(e.currentTarget)}
-                  sx={{ justifyContent: 'flex-start', textAlign: 'left' }}
-                >
-                  Git Slug / Rama
-                </Button>
-              </Stack>
-            </Box>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full justify-start gap-2 h-8 text-xs font-medium"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      Git Slug / Rama
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-56">
+                    <DropdownMenuItem onClick={() => copySlug(taskBranchSlug(task, projectById(task.projectId)))}>
+                      Copiar nombre de rama
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => copySlug(taskCommitMessage(task))}>
+                      Copiar mensaje de commit
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
 
-            <Divider />
-
-            <Box>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: 'block', mb: 1, fontWeight: 600, textTransform: 'uppercase' }}
-              >
+            <div className="pt-2 border-t border-border space-y-2">
+              <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                 Acciones
-              </Typography>
-              <Stack spacing={1}>
-                {/* Iniciar / Detener Enfoque Pomodoro */}
+              </p>
+              <div className="space-y-1.5">
                 <Button
-                  fullWidth
-                  variant={isFocusActive ? 'contained' : 'outlined'}
-                  color={isFocusActive ? 'primary' : 'inherit'}
-                  size="small"
-                  startIcon={isFocusActive ? <StopIcon fontSize="small" /> : <PlayArrowIcon fontSize="small" />}
+                  variant={isFocusActive ? 'default' : 'outline'}
+                  size="sm"
                   onClick={() => {
                     if (isFocusActive) {
                       focusTimer.stopAndSave()
@@ -817,171 +859,190 @@ export function TaskDialog({ taskId, onClose }: { taskId: string | null; onClose
                       notify('Modo Enfoque iniciado (25m)', { severity: 'info' })
                     }
                   }}
-                  sx={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                  className="w-full justify-start gap-2 h-8 text-xs font-medium"
                 >
+                  {isFocusActive ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                   {isFocusActive ? 'Detener Enfoque' : 'Iniciar Enfoque (25m)'}
                 </Button>
 
                 <Button
-                  fullWidth
-                  variant="outlined"
-                  size="small"
-                  color="inherit"
-                  startIcon={<ContentCopyIcon fontSize="small" />}
+                  variant="outline"
+                  size="sm"
                   onClick={handleDuplicate}
-                  sx={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                  className="w-full justify-start gap-2 h-8 text-xs font-medium"
                 >
+                  <Copy className="h-3.5 w-3.5" />
                   Duplicar tarjeta
                 </Button>
 
                 <Button
-                  fullWidth
-                  variant="outlined"
-                  size="small"
-                  color="error"
-                  startIcon={<DeleteIcon fontSize="small" />}
+                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     deleteTask(task.id)
                     onClose()
                   }}
-                  sx={{ justifyContent: 'flex-start', textAlign: 'left' }}
+                  className="w-full justify-start gap-2 h-8 text-xs font-medium text-destructive hover:text-destructive hover:bg-destructive/10"
                 >
+                  <Trash2 className="h-3.5 w-3.5" />
                   Eliminar tarjeta
                 </Button>
-              </Stack>
-            </Box>
-          </Stack>
-        </Box>
+              </div>
+            </div>
 
-        {/* Historial de Auditoría */}
-        <Box sx={{ pt: 2, mt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
-          <Stack
-            direction="row"
-            spacing={2}
-            alignItems="center"
-            sx={{ flexWrap: 'wrap', gap: 1 }}
-          >
-            <Stack direction="row" spacing={0.75} alignItems="center">
-              <HistoryIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-              <Typography variant="caption" color="text.secondary">
+            {/* Notas rápidas del proyecto */}
+            {draft.projectId ? (
+              <ProjectNotesPreview
+                notes={notes.filter((n) => n.projectId === draft.projectId && !n.archived)}
+                noteUrls={noteUrls}
+              />
+            ) : null}
+          </div>
+        </div>
+
+        {/* Historial de Auditoría y Pie fijo */}
+        <div className="shrink-0 bg-muted/10 border-t border-border">
+          <div className="px-6 py-2.5 border-b border-border/50 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+            <div className="flex items-center gap-1.5">
+              <History className="h-3.5 w-3.5" />
+              <span>
                 Creada:{' '}
                 {new Date(task.createdAt).toLocaleString('es-ES', {
                   dateStyle: 'short',
                   timeStyle: 'short',
                 })}
-              </Typography>
-            </Stack>
+              </span>
+            </div>
 
-            <Typography variant="caption" color="text.secondary">
-              •
-            </Typography>
+            <span>•</span>
 
-            <Typography variant="caption" color="text.secondary">
-              Actualizada:{' '}
-              {new Date(task.updatedAt).toLocaleString('es-ES', {
-                dateStyle: 'short',
-                timeStyle: 'short',
-              })}
-            </Typography>
+            <div className="flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5" />
+              <span>
+                Actualizada:{' '}
+                {new Date(task.updatedAt).toLocaleString('es-ES', {
+                  dateStyle: 'short',
+                  timeStyle: 'short',
+                })}
+              </span>
+            </div>
 
             {task.completedAt ? (
               <>
-                <Typography variant="caption" color="text.secondary">
-                  •
-                </Typography>
-                <Stack direction="row" spacing={0.5} alignItems="center">
-                  <CheckIcon sx={{ fontSize: 14, color: 'success.main' }} />
-                  <Typography variant="caption" color="success.main" sx={{ fontWeight: 600 }}>
+                <span>•</span>
+                <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>
                     Completada:{' '}
                     {new Date(task.completedAt).toLocaleString('es-ES', {
                       dateStyle: 'short',
                       timeStyle: 'short',
                     })}
-                  </Typography>
-                </Stack>
+                  </span>
+                </div>
               </>
             ) : null}
-          </Stack>
-        </Box>
+          </div>
 
-        {/* Menú de Portada de Colores */}
-        <Menu anchorEl={coverAnchor} open={Boolean(coverAnchor)} onClose={() => setCoverAnchor(null)}>
-          <Box sx={{ p: 1.5, width: 220 }}>
-            <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>
-              Color de Portada
-            </Typography>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-              <Tooltip title="Sin portada">
-                <Box
-                  onClick={() => {
-                    setCover(null)
-                    setCoverAnchor(null)
-                  }}
-                  sx={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: '50%',
-                    border: '2px dashed',
-                    borderColor: 'divider',
-                    cursor: 'pointer',
-                    display: 'grid',
-                    placeItems: 'center',
-                    '&:hover': { borderColor: 'primary.main' },
-                  }}
-                >
-                  {!coverColor ? <CheckIcon sx={{ fontSize: 16 }} /> : null}
-                </Box>
-              </Tooltip>
-              {TRELLO_COVER_COLORS.map((c) => {
-                const active = coverColor === c.value
-                return (
-                  <Tooltip key={c.value} title={c.name}>
-                    <Box
-                      onClick={() => {
-                        setCover(c.value)
-                        setCoverAnchor(null)
-                      }}
-                      sx={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: '50%',
-                        bgcolor: c.value,
-                        cursor: 'pointer',
-                        display: 'grid',
-                        placeItems: 'center',
-                        boxShadow: active ? '0 0 0 2px #fff, 0 0 0 4px ' + c.value : 'none',
-                        transition: 'transform 120ms ease',
-                        '&:hover': { transform: 'scale(1.15)' },
-                      }}
-                    >
-                      {active ? <CheckIcon sx={{ fontSize: 16, color: '#fff' }} /> : null}
-                    </Box>
-                  </Tooltip>
-                )
-              })}
-            </Box>
-          </Box>
-        </Menu>
-
-        {/* Menú de Git */}
-        <Menu anchorEl={slugAnchor} open={Boolean(slugAnchor)} onClose={() => setSlugAnchor(null)}>
-          <MenuItem onClick={() => copySlug(taskBranchSlug(task, projectById(task.projectId)))}>
-            Copiar nombre de rama
-          </MenuItem>
-          <MenuItem onClick={() => copySlug(taskCommitMessage(task))}>
-            Copiar mensaje de commit
-          </MenuItem>
-        </Menu>
+          <DialogFooter className="p-4 px-6 flex items-center justify-end gap-2 bg-transparent">
+            <Button variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button onClick={commit} disabled={!draft.title.trim()}>
+              Guardar cambios
+            </Button>
+          </DialogFooter>
+        </div>
       </DialogContent>
-
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} color="inherit">
-          Cancelar
-        </Button>
-        <Button variant="contained" onClick={commit} disabled={!draft.title.trim()}>
-          Guardar cambios
-        </Button>
-      </DialogActions>
     </Dialog>
+  )
+}
+
+function ProjectNotesPreview({
+  notes,
+  noteUrls,
+}: {
+  notes: Note[]
+  noteUrls: Record<string, string>
+}) {
+  const [open, setOpen] = useState(false)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const notesRef = useRef<HTMLDivElement>(null)
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  useEffect(() => {
+    if (notesRef.current) notesRef.current.inert = !open
+  }, [open, notes.length])
+  if (notes.length === 0) return null
+
+  return (
+    <div className="pt-4 border-t border-border">
+      <Button
+        type="button"
+        variant="ghost"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex items-center justify-between w-full h-auto px-1 py-1 text-left hover:bg-transparent group"
+      >
+        <div className="flex items-center gap-2">
+          <StickyNote className="h-4 w-4 text-primary" />
+          <span className="text-sm font-semibold text-foreground">Notas del proyecto</span>
+          <Badge variant="outline" className="font-mono text-xs h-5 px-1.5">
+            {notes.length}
+          </Badge>
+        </div>
+        <span className="text-xs text-muted-foreground font-normal group-hover:text-foreground transition-colors">
+          {open ? 'Ocultar' : 'Ver'}
+        </span>
+      </Button>
+
+      <motion.div
+        ref={notesRef}
+        aria-hidden={!open}
+        initial={false}
+        animate={{ height: open ? 'auto' : 0, opacity: open ? 1 : 0 }}
+        transition={{
+          height: { duration: reducedMotion ? 0 : 0.2, ease: [0.23, 1, 0.32, 1] },
+          opacity: { duration: reducedMotion ? 0.12 : 0.2, ease: [0.23, 1, 0.32, 1] },
+        }}
+        className="overflow-hidden"
+      >
+        <div className="space-y-2 pt-2.5">
+          {notes.slice(0, 6).map((n) => (
+            <div key={n.id} className="p-2.5 rounded-lg border border-border bg-muted/20 space-y-1.5">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-xs text-foreground whitespace-pre-wrap break-words line-clamp-4 flex-1">
+                  {n.text || 'Nota con foto'}
+                </p>
+                {n.text ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Copiar nota"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(n.text)
+                      setCopiedId(n.id)
+                      setTimeout(() => setCopiedId(null), 1500)
+                    }}
+                    className="h-6 w-6 shrink-0 text-muted-foreground hover:text-foreground"
+                  >
+                    {copiedId === n.id ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                  </Button>
+                ) : null}
+              </div>
+              {n.images.length > 0 ? (
+                <div className="flex items-center gap-1.5 overflow-x-auto">
+                  {n.images.map((p) =>
+                    noteUrls[p] ? (
+                      <img key={p} src={noteUrls[p]} alt="" className="h-12 w-16 rounded object-cover border border-border/60 shrink-0" />
+                    ) : null,
+                  )}
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      </motion.div>
+    </div>
   )
 }

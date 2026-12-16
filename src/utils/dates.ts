@@ -26,7 +26,9 @@ export function dayKey(date: string | Date): string {
 
 export function isOverdue(dueAt: string | null, completedAt: string | null): boolean {
   if (!dueAt || completedAt) return false
-  return isBefore(parseISO(dueAt), new Date())
+  const d = parseISO(dueAt)
+  const hasTime = d.getHours() !== 0 || d.getMinutes() !== 0
+  return isBefore(hasTime ? d : endOfDay(d), new Date())
 }
 
 export function isDueToday(dueAt: string | null): boolean {

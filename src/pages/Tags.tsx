@@ -1,26 +1,29 @@
-import { useMemo, useState } from 'react'
-import Box from '@mui/material/Box'
-import Card from '@mui/material/Card'
-import Checkbox from '@mui/material/Checkbox'
-import Chip from '@mui/material/Chip'
-import Divider from '@mui/material/Divider'
-import Drawer from '@mui/material/Drawer'
-import IconButton from '@mui/material/IconButton'
-import MenuItem from '@mui/material/MenuItem'
-import Select, { type SelectChangeEvent } from '@mui/material/Select'
-import TextField from '@mui/material/TextField'
-import Tooltip from '@mui/material/Tooltip'
-import { alpha } from '@mui/material/styles'
-import { Stack, Typography } from '@/components/ui'
-import { EmptyState, PriorityChip, SectionTitle, StatusChip } from '@/components/ui/bits'
-import CloseIcon from '@mui/icons-material/Close'
-import DeleteIcon from '@mui/icons-material/DeleteOutlined'
-import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted'
-import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined'
-import MergeTypeIcon from '@mui/icons-material/MergeType'
+import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import {
+  GitMerge,
+  List,
+  Tag as TagIcon,
+  Trash2,
+  X,
+} from 'lucide-react'
+import {
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Separator,
+  SimpleTooltip,
+} from '@/components/ui'
 import { useAuth, useData, useUi } from '@/hooks'
 import { getTagColors, removeTagColor, renameTagColor, setTagColor } from '@/utils/tagColors'
-import { COMPONENT, PRIORITY_COLOR, STATUS_COLOR, mono } from '@/theme'
+import { mono } from '@/theme'
 import {
   PRIORITY_LABEL,
   PROJECT_COLORS,
@@ -40,6 +43,14 @@ export function Tags() {
   const [colors, setColors] = useState<Record<string, string>>(() => getTagColors(uid))
   const [mergeTarget, setMergeTarget] = useState<Record<string, string>>({})
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedTag(null)
+    }
+    if (selectedTag) window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [selectedTag])
 
   const tagStats = useMemo(() => {
     const counts = new Map<string, number>()
@@ -103,249 +114,259 @@ export function Tags() {
 
   if (tagStats.length === 0) {
     return (
-      <Stack spacing={2}>
-        <Card sx={{ p: 2.5 }}>
-          <SectionTitle>Etiquetas</SectionTitle>
-          <EmptyState
-            icon={<LocalOfferOutlinedIcon fontSize="inherit" />}
-            title="Sin etiquetas todavía"
-            description="Las etiquetas aparecen aquí en cuanto las uses en una tarea con #etiqueta."
-          />
+      <div className="space-y-4">
+        <Card className="p-8 text-center flex flex-col items-center justify-center">
+          <div className="flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 text-primary mb-3">
+            <TagIcon className="h-6 w-6" />
+          </div>
+          <h2 className="text-base font-semibold text-foreground">Sin etiquetas todavía</h2>
+          <p className="text-sm text-muted-foreground mt-1 max-w-sm">
+            Las etiquetas aparecen aquí en cuanto las uses en una tarea con #etiqueta.
+          </p>
         </Card>
-      </Stack>
+      </div>
     )
   }
 
   return (
-    <Stack spacing={2}>
-      <Card sx={{ p: 2.5 }}>
-        <SectionTitle>Etiquetas</SectionTitle>
-        <Stack spacing={1}>
+    <div className="space-y-4">
+      <Card className="p-6">
+        <div className="flex items-center justify-between pb-3 mb-4 border-b border-border">
+          <div className="flex items-center gap-2">
+            <TagIcon className="h-4 w-4 text-muted-foreground" />
+            <h1 className="text-base font-semibold tracking-tight text-foreground">Etiquetas</h1>
+          </div>
+          <span className="text-xs text-muted-foreground">
+            {tagStats.length} {tagStats.length === 1 ? 'etiqueta' : 'etiquetas'} registradas
+          </span>
+        </div>
+
+        <div className="space-y-2">
           {tagStats.map(({ tag, count }) => {
             const otherTags = tagStats.filter((t) => t.tag !== tag).map((t) => t.tag)
+            const activeColor = colors[tag] || '#64748B'
+
             return (
-              <Stack key={tag} direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap' }}>
-                <Stack direction="row" spacing={0.5}>
+              <div
+                key={tag}
+                className="flex flex-wrap items-center gap-2 p-2 rounded-lg hover:bg-muted/40 transition-colors border border-transparent hover:border-border/60"
+              >
+                {/* Selector de color */}
+                <div className="flex items-center gap-1">
                   {PROJECT_COLORS.map((c) => (
-                    <Tooltip key={c} title="Cambiar color">
-                      <Box
-                        role="button"
-                        tabIndex={0}
+                    <SimpleTooltip key={c} content="Cambiar color">
+                      <button
+                        type="button"
                         aria-label={`Color ${c} para ${tag}`}
+                        aria-pressed={colors[tag] === c}
                         onClick={() => pickColor(tag, c)}
-                        onKeyDown={(e) => e.key === 'Enter' && pickColor(tag, c)}
-                        sx={{
-                          width: 14,
-                          height: 14,
-                          borderRadius: `${COMPONENT.radiusChip}px`,
-                          bgcolor: c,
-                          cursor: 'pointer',
-                          outline: colors[tag] === c ? '2px solid' : 'none',
-                          outlineColor: 'text.primary',
-                          outlineOffset: 1,
-                          opacity: colors[tag] === c ? 1 : 0.45,
-                          transition: 'opacity 150ms ease',
-                          '&:hover': { opacity: 1 },
-                        }}
+                        style={{ backgroundColor: c }}
+                        className={`w-3.5 h-3.5 rounded-full transition-all cursor-pointer ${
+                          colors[tag] === c
+                            ? 'ring-2 ring-primary ring-offset-2 ring-offset-background scale-110 opacity-100'
+                            : 'opacity-40 hover:opacity-90 hover:scale-105'
+                        }`}
                       />
-                    </Tooltip>
+                    </SimpleTooltip>
                   ))}
-                </Stack>
-                <TextField
-                  defaultValue={tag}
-                  onBlur={(e) => renameTag(tag, e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.currentTarget.blur()
-                  }}
-                  sx={{ flex: 1, minWidth: 140 }}
-                />
+                </div>
 
-                {/* Contador de tareas interactivo que abre el explorador */}
-                <Tooltip title="Ver tareas con esta etiqueta">
-                  <Chip
-                    size="small"
-                    label={count}
-                    onClick={() => setSelectedTag(tag)}
-                    color={selectedTag === tag ? 'primary' : 'default'}
-                    variant={selectedTag === tag ? 'filled' : 'outlined'}
-                    sx={{
-                      fontFamily: mono,
-                      fontVariantNumeric: 'tabular-nums',
-                      fontFeatureSettings: '"tnum" 1',
-                      borderRadius: `${COMPONENT.radiusChip}px`,
-                      minWidth: 40,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      '&:hover': { bgcolor: (t) => alpha(t.palette.primary.main, 0.15) },
+                {/* Input nombre de etiqueta */}
+                <div className="flex-1 min-w-[140px]">
+                  <Input
+                    defaultValue={tag}
+                    onBlur={(e) => renameTag(tag, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur()
                     }}
+                    className="h-8 text-xs font-medium"
                   />
-                </Tooltip>
+                </div>
 
-                <Tooltip title="Abrir explorador de tareas">
-                  <IconButton
-                    size="small"
+                {/* Contador de tareas interactivo */}
+                <SimpleTooltip content="Ver tareas con esta etiqueta">
+                  <Badge
+                    variant={selectedTag === tag ? 'default' : 'outline'}
+                    onClick={() => setSelectedTag(tag)}
+                    style={{ fontFamily: mono }}
+                    className="cursor-pointer h-7 px-2.5 font-semibold text-xs tabular-nums select-none hover:bg-primary/15 transition-colors"
+                  >
+                    {count}
+                  </Badge>
+                </SimpleTooltip>
+
+                {/* Botón explorador */}
+                <SimpleTooltip content="Abrir explorador de tareas">
+                  <Button
+                    variant={selectedTag === tag ? 'secondary' : 'ghost'}
+                    size="icon"
                     onClick={() => setSelectedTag(tag)}
                     aria-label={`Explorar tareas de #${tag}`}
-                    color={selectedTag === tag ? 'primary' : 'default'}
+                    className="h-8 w-8 text-muted-foreground hover:text-foreground"
                   >
-                    <FormatListBulletedIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
+                    <List className="h-4 w-4" />
+                  </Button>
+                </SimpleTooltip>
 
+                {/* Selector de fusión */}
                 <Select
-                  size="small"
-                  displayEmpty
-                  value={mergeTarget[tag] ?? ''}
-                  onChange={(e: SelectChangeEvent) =>
-                    setMergeTarget((prev) => ({ ...prev, [tag]: e.target.value }))
-                  }
-                  aria-label={`Fusionar ${tag} con otra etiqueta`}
-                  sx={{ minWidth: 160 }}
+                  value={mergeTarget[tag] || ''}
+                  onValueChange={(v) => setMergeTarget((prev) => ({ ...prev, [tag]: v }))}
                 >
-                  <MenuItem value="">
-                    <em>Fusionar con...</em>
-                  </MenuItem>
-                  {otherTags.map((t) => (
-                    <MenuItem key={t} value={t}>
-                      {t}
-                    </MenuItem>
-                  ))}
+                  <SelectTrigger
+                    aria-label={`Fusionar ${tag} con otra etiqueta`}
+                    className="h-8 w-auto min-w-[150px] text-xs"
+                  >
+                    <SelectValue placeholder="Fusionar con..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {otherTags.map((t) => (
+                      <SelectItem key={t} value={t} className="text-xs">
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
                 </Select>
-                <Tooltip title="Fusionar etiquetas">
+
+                {/* Botón de fusionar */}
+                <SimpleTooltip content="Fusionar etiquetas">
                   <span>
-                    <IconButton
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       disabled={!mergeTarget[tag]}
-                      aria-label={`Fusionar ${tag}`}
                       onClick={() => mergeTag(tag, mergeTarget[tag])}
+                      aria-label={`Fusionar ${tag}`}
+                      className="h-8 w-8 text-muted-foreground hover:text-foreground disabled:opacity-40"
                     >
-                      <MergeTypeIcon fontSize="small" />
-                    </IconButton>
+                      <GitMerge className="h-4 w-4" />
+                    </Button>
                   </span>
-                </Tooltip>
-                <Tooltip title="Eliminar etiqueta">
-                  <IconButton aria-label={`Eliminar ${tag}`} onClick={() => deleteTag(tag)}>
-                    <DeleteIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              </Stack>
+                </SimpleTooltip>
+
+                {/* Botón de eliminar */}
+                <SimpleTooltip content="Eliminar etiqueta">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => deleteTag(tag)}
+                    aria-label={`Eliminar ${tag}`}
+                    className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </SimpleTooltip>
+              </div>
             )
           })}
-        </Stack>
+        </div>
       </Card>
 
-      {/* Drawer Explorador de Tareas por Etiqueta */}
-      <Drawer
-        anchor="right"
-        open={Boolean(selectedTag)}
-        onClose={() => setSelectedTag(null)}
-        slotProps={{
-          paper: {
-            sx: {
-              width: { xs: '100%', sm: 460 },
-              p: 2.5,
-              display: 'flex',
-              flexDirection: 'column',
-              boxSizing: 'border-box',
-            },
-          },
-        }}
-      >
-        {selectedTag ? (
-          <Stack spacing={2} sx={{ height: '100%' }}>
-            {/* Cabecera del Drawer */}
-            <Stack direction="row" alignItems="center" spacing={1.5}>
-              <Box
-                sx={{
-                  width: 14,
-                  height: 14,
-                  borderRadius: `${COMPONENT.radiusChip}px`,
-                  bgcolor: colors[selectedTag] || '#64748B',
-                }}
-              />
-              <Typography variant="h6" sx={{ fontWeight: 700, flex: 1 }}>
-                #{selectedTag}
-              </Typography>
-              <Chip
-                size="small"
-                label={`${selectedTagTasks.length} ${selectedTagTasks.length === 1 ? 'tarea' : 'tareas'}`}
-                sx={{
-                  fontFamily: mono,
-                  fontVariantNumeric: 'tabular-nums',
-                  fontFeatureSettings: '"tnum" 1',
-                  borderRadius: `${COMPONENT.radiusChip}px`,
-                  fontWeight: 600,
-                }}
-              />
-              <IconButton size="small" onClick={() => setSelectedTag(null)} aria-label="Cerrar panel">
-                <CloseIcon fontSize="small" />
-              </IconButton>
-            </Stack>
+      {/* Slide-over Drawer / Panel Explorador de Tareas */}
+      <AnimatePresence>
+        {selectedTag && (
+          <div className="fixed inset-0 z-50 overflow-hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+              onClick={() => setSelectedTag(null)}
+            />
 
-            <Divider />
-
-            {/* Lista de tareas vinculadas */}
-            <Box sx={{ flex: 1, overflowY: 'auto' }}>
-              {selectedTagTasks.length === 0 ? (
-                <EmptyState
-                  title="No hay tareas con esta etiqueta"
-                  description="Añade esta etiqueta a cualquier tarjeta para verla aquí."
+            <motion.aside
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+              className="fixed inset-y-0 right-0 w-full sm:w-[460px] bg-background border-l border-border p-6 shadow-2xl flex flex-col z-50"
+            >
+              {/* Cabecera del Panel */}
+              <div className="flex items-center gap-2 pb-3">
+                <span
+                  style={{ backgroundColor: colors[selectedTag] || '#64748B' }}
+                  className="w-3.5 h-3.5 rounded-full shrink-0"
                 />
-              ) : (
-                <Stack spacing={1}>
-                  {selectedTagTasks.map((t) => (
+                <h2 className="text-base font-bold flex-1 truncate text-foreground">
+                  #{selectedTag}
+                </h2>
+                <Badge variant="secondary" className="font-mono text-xs tabular-nums">
+                  {selectedTagTasks.length}{' '}
+                  {selectedTagTasks.length === 1 ? 'tarea' : 'tareas'}
+                </Badge>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setSelectedTag(null)}
+                  aria-label="Cerrar panel"
+                  className="h-8 w-8 rounded-md"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+
+              <Separator className="my-2" />
+
+              {/* Lista de tareas */}
+              <div className="flex-1 overflow-y-auto pt-2 space-y-2 pr-0.5">
+                {selectedTagTasks.length === 0 ? (
+                  <div className="text-center py-10 text-muted-foreground">
+                    <p className="font-medium text-sm text-foreground">No hay tareas con esta etiqueta</p>
+                    <p className="text-xs mt-1">Añade esta etiqueta a cualquier tarjeta para verla aquí.</p>
+                  </div>
+                ) : (
+                  selectedTagTasks.map((t) => (
                     <Card
                       key={t.id}
-                      variant="outlined"
-                      sx={{
-                        p: 1.25,
-                        borderRadius: `${COMPONENT.radiusCard}px`,
-                        cursor: 'pointer',
-                        transition: 'border-color 140ms ease, background-color 140ms ease',
-                        '&:hover': {
-                          borderColor: 'primary.main',
-                          bgcolor: 'action.hover',
-                        },
-                      }}
                       onClick={() => openTask(t.id)}
+                      className="p-3 cursor-pointer hover:border-primary/50 hover:bg-muted/40 transition-colors"
                     >
-                      <Stack direction="row" spacing={1} alignItems="flex-start">
-                        <Checkbox
-                          size="small"
-                          checked={Boolean(t.completedAt)}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={() => toggleDone(t.id)}
-                          sx={{ p: 0.25, mt: 0.25 }}
-                        />
-                        <Stack spacing={0.5} sx={{ flex: 1, minWidth: 0 }}>
-                          <Typography
-                            variant="body2"
-                            sx={{
-                              fontWeight: 600,
-                              textDecoration: t.completedAt ? 'line-through' : 'none',
-                              color: t.completedAt ? 'text.secondary' : 'text.primary',
-                            }}
+                      <div className="flex items-start gap-2.5">
+                        <div className="pt-0.5" onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            checked={Boolean(t.completedAt)}
+                            onCheckedChange={() => toggleDone(t.id)}
+                            aria-label={`Marcar ${t.title} como completada`}
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <p
+                            className={`text-sm font-medium leading-snug break-words ${
+                              t.completedAt
+                                ? 'line-through text-muted-foreground'
+                                : 'text-foreground'
+                            }`}
                           >
                             {t.title}
-                          </Typography>
-                          <Stack direction="row" spacing={0.75} alignItems="center" sx={{ flexWrap: 'wrap', gap: 0.5 }}>
-                            <StatusChip status={t.status} />
-                            <PriorityChip priority={t.priority} />
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4.5 font-medium">
+                              {STATUS_LABEL[t.status]}
+                            </Badge>
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4.5 font-medium">
+                              {PRIORITY_LABEL[t.priority]}
+                            </Badge>
                             {t.dueAt ? (
-                              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.6875rem' }}>
-                                Vence: {new Date(t.dueAt).toLocaleDateString('es-ES', { month: 'short', day: 'numeric' })}
-                              </Typography>
+                              <span className="text-[11px] text-muted-foreground">
+                                Vence:{' '}
+                                {new Date(t.dueAt).toLocaleDateString('es-ES', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                })}
+                              </span>
                             ) : null}
-                          </Stack>
-                        </Stack>
-                      </Stack>
+                          </div>
+                        </div>
+                      </div>
                     </Card>
-                  ))}
-                </Stack>
-              )}
-            </Box>
-          </Stack>
-        ) : null}
-      </Drawer>
-    </Stack>
+                  ))
+                )}
+              </div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
   )
 }

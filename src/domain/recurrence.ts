@@ -35,8 +35,11 @@ export function nextOccurrence(r: Recurrence, from: string | null): string {
     case 'monthly':
       return addMonths(base, step).toISOString()
     case 'weekdays': {
-      let d = addDays(base, 1)
-      while (isWeekend(d)) d = addDays(d, 1)
+      let d = base
+      for (let i = 0; i < step; i++) {
+        d = addDays(d, 1)
+        while (isWeekend(d)) d = addDays(d, 1)
+      }
       return d.toISOString()
     }
   }

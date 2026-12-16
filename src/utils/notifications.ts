@@ -89,9 +89,10 @@ function writeNotified(entries: string[]) {
 export function useDueTaskNotifications(tasks: Task[], enabled: boolean): void {
   const tasksRef = useRef(tasks)
   tasksRef.current = tasks
+  const hasTasks = tasks.length > 0
 
   useEffect(() => {
-    if (!enabled || getNotificationPermission() !== 'granted') return
+    if (!enabled || !hasTasks || getNotificationPermission() !== 'granted') return
 
     const scan = () => {
       const currentTasks = tasksRef.current
@@ -126,5 +127,6 @@ export function useDueTaskNotifications(tasks: Task[], enabled: boolean): void {
     scan()
     const id = setInterval(scan, SCAN_INTERVAL_MS)
     return () => clearInterval(id)
-  }, [tasks, enabled])
+  }, [enabled, hasTasks])
 }
+

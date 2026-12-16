@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useMemo,
   type ReactNode,
 } from 'react'
 import { useData } from './DataProvider'
@@ -36,6 +37,35 @@ export function useFocusTimer(): FocusTimerContextValue {
 
 const DEFAULT_POMODORO_SECONDS = 25 * 60
 
+const SESSION_KEY = 'dashboard:focus_timer'
+
+interface SavedTimer {
+  activeTaskId: string
+  activeTaskTitle: string
+  mode: TimerMode
+  secondsLeft: number
+  secondsElapsed: number
+  isRunning: boolean
+  lastSavedAt: number
+}
+
+function loadSavedTimer(): SavedTimer | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY)
+    if (!raw) return null
+    return JSON.parse(raw) as SavedTimer
+  } catch {
+    return null
+  }
+}
+
+function saveTimerState(state: SavedTimer | null) {
+  try {
+    if (!state) sessionStorage.removeItem(SESSION_KEY)
+    else sessionStorage.setItem(SESSION_KEY, JSON.stringify(state))
+  } catch {}
+}
+
 function playChime() {
   try {
     const AudioCtx =
@@ -54,6 +84,9 @@ function playChime() {
     gain.connect(ctx.destination)
     osc.start()
     osc.stop(ctx.currentTime + 0.85)
+    osc.onended = () => {
+      void ctx.close().catch(() => {})
+    }
   } catch {
     // Ignorar si el audio está bloqueado por el navegador
   }
@@ -63,12 +96,14 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
   const { logTime } = useData()
   const notify = useToast()
 
-  const [activeTaskId, setActiveTaskId] = useState<string | null>(null)
-  const [activeTaskTitle, setActiveTaskTitle] = useState('')
-  const [mode, setMode] = useState<TimerMode>('pomodoro')
+  const saved = useMemo(() => loadSavedTimer(), [])
+
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(() => saved?.activeTaskId ?? null)
+  const [activeTaskTitle, setActiveTaskTitle] = useState(() => saved?.activeTaskTitle ?? '')
+  const [mode, setMode] = useState<TimerMode>(() => saved?.mode ?? 'pomodoro')
   const [isRunning, setIsRunning] = useState(false)
-  const [secondsLeft, setSecondsLeft] = useState(DEFAULT_POMODORO_SECONDS)
-  const [secondsElapsed, setSecondsElapsed] = useState(0)
+  const [secondsLeft, setSecondsLeft] = useState(() => saved?.secondsLeft ?? DEFAULT_POMODORO_SECONDS)
+  const [secondsElapsed, setSecondsElapsed] = useState(() => saved?.secondsElapsed ?? 0)
 
   const timerRef = useRef<number | null>(null)
   const lastTickTimeRef = useRef<number>(Date.now())
@@ -89,11 +124,12 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     setSecondsLeft(DEFAULT_POMODORO_SECONDS)
     setSecondsElapsed(0)
     hasFinishedRef.current = false
+    saveTimerState(null)
   }, [stopTimer])
 
   const stopAndSave = useCallback(() => {
     stopTimer()
-    if (activeTaskId && secondsElapsed >= 30) {
+    if (activeTaskId && secondsElapsed >= 30 && !hasFinishedRef.current) {
       const minutes = Math.max(1, Math.round(secondsElapsed / 60))
       logTime(activeTaskId, minutes)
       notify(`Sesión guardada: ${minutes} min añadidos a "${activeTaskTitle}"`, {
@@ -106,19 +142,25 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     setSecondsLeft(DEFAULT_POMODORO_SECONDS)
     setSecondsElapsed(0)
     hasFinishedRef.current = false
+    saveTimerState(null)
   }, [activeTaskId, activeTaskTitle, logTime, notify, secondsElapsed, stopTimer])
 
   const startFocus = useCallback(
     (taskId: string, title: string, timerMode: TimerMode = 'pomodoro') => {
       // Si ya era la misma tarea, reanudar la sesión existente
       if (activeTaskId === taskId) {
+        if (mode === 'pomodoro' && secondsLeft <= 0) {
+          setSecondsLeft(DEFAULT_POMODORO_SECONDS)
+          setSecondsElapsed(0)
+          hasFinishedRef.current = false
+        }
         setIsRunning(true)
         lastTickTimeRef.current = Date.now()
         return
       }
 
       // Si había otra tarea en curso con tiempo acumulado suficiente, guardarla antes de sustituirla
-      if (activeTaskId && secondsElapsed >= 30) {
+      if (activeTaskId && secondsElapsed >= 30 && !hasFinishedRef.current) {
         const minutes = Math.max(1, Math.round(secondsElapsed / 60))
         logTime(activeTaskId, minutes)
         notify(`Sesión anterior guardada: ${minutes} min para "${activeTaskTitle}"`, {
@@ -137,7 +179,7 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       setIsRunning(true)
       notify(`Enfoque iniciado: "${title}"`, { severity: 'info' })
     },
-    [activeTaskId, activeTaskTitle, logTime, notify, secondsElapsed, stopTimer],
+    [activeTaskId, activeTaskTitle, logTime, mode, notify, secondsElapsed, secondsLeft, stopTimer],
   )
 
   const pause = useCallback(() => {
@@ -164,33 +206,44 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
       if (deltaSec < 1) return
 
       lastTickTimeRef.current += deltaSec * 1000
-      setSecondsElapsed((prev) => prev + deltaSec)
+      setSecondsElapsed((prev: number) => prev + deltaSec)
 
       if (mode === 'pomodoro') {
-        setSecondsLeft((prev) => {
-          const next = prev - deltaSec
-          if (next <= 0) {
-            if (!hasFinishedRef.current) {
-              hasFinishedRef.current = true
-              playChime()
-              notify(`¡Pomodoro completado para "${activeTaskTitle}"! Tómate un descanso.`, {
-                severity: 'success',
-                duration: 8000,
-              })
-            }
-            setIsRunning(false)
-            stopTimer()
-            return 0
-          }
+        setSecondsLeft((prev: number) => {
+          const next = Math.max(0, prev - deltaSec)
+          saveTimerState({ activeTaskId, activeTaskTitle, mode, secondsLeft: next, secondsElapsed: secondsElapsed + deltaSec, isRunning: true, lastSavedAt: Date.now() })
           return next
         })
       } else {
-        setSecondsLeft((prev) => prev + deltaSec)
+        setSecondsLeft((prev: number) => {
+          const next = prev + deltaSec
+          saveTimerState({ activeTaskId, activeTaskTitle, mode, secondsLeft: next, secondsElapsed: secondsElapsed + deltaSec, isRunning: true, lastSavedAt: Date.now() })
+          return next
+        })
       }
     }, 500)
 
     return () => stopTimer()
-  }, [isRunning, activeTaskId, mode, activeTaskTitle, notify, stopTimer])
+  }, [isRunning, activeTaskId, mode, stopTimer])
+
+  useEffect(() => {
+    if (mode !== 'pomodoro' || !isRunning || !activeTaskId || secondsLeft > 0) return
+    if (hasFinishedRef.current) return
+
+    hasFinishedRef.current = true
+    stopTimer()
+    setIsRunning(false)
+    const minutes = Math.max(1, Math.round((secondsElapsed || DEFAULT_POMODORO_SECONDS) / 60))
+    logTime(activeTaskId, minutes)
+    playChime()
+    notify(
+      `¡Pomodoro completado (${minutes} min registrados en "${activeTaskTitle}")! Tómate un descanso.`,
+      {
+        severity: 'success',
+        duration: 8000,
+      },
+    )
+  }, [activeTaskId, activeTaskTitle, isRunning, logTime, mode, notify, secondsElapsed, secondsLeft, stopTimer])
 
   return (
     <FocusTimerContext.Provider
@@ -212,3 +265,4 @@ export function FocusTimerProvider({ children }: { children: ReactNode }) {
     </FocusTimerContext.Provider>
   )
 }
+

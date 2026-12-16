@@ -1,33 +1,19 @@
-import type { ReactNode } from "react";
-import Box from "@mui/material/Box";
-import Chip from "@mui/material/Chip";
-import Paper from "@mui/material/Paper";
-import { Stack, Typography } from "./ui";
-import Tooltip from "@mui/material/Tooltip";
+import type { ReactNode } from 'react'
 import {
-  alpha,
-  useTheme,
-  type SxProps,
-  type Theme,
-} from "@mui/material/styles";
-import EventBusyIcon from "@mui/icons-material/EventBusy";
-import EventIcon from "@mui/icons-material/Event";
-import RepeatIcon from "@mui/icons-material/Repeat";
-import TrendingDownIcon from "@mui/icons-material/TrendingDown";
-import TrendingFlatIcon from "@mui/icons-material/TrendingFlat";
-import TrendingUpIcon from "@mui/icons-material/TrendingUp";
+  Calendar,
+  CalendarX,
+  Repeat,
+  TrendingDown,
+  TrendingUp,
+  Minus,
+} from 'lucide-react'
 import {
   PRIORITY_COLOR,
-  PRIORITY_TEXT_COLOR,
   STATUS_COLOR,
-  STATUS_TEXT_COLOR,
   mono,
-  COMPONENT,
-  PRIMITIVE,
-  TYPOGRAPHY,
-} from "@/theme";
-import { dueLabel, isOverdue } from "@/utils/dates";
-import { recurrenceText } from "@/domain/recurrence";
+} from '@/theme'
+import { dueLabel, isOverdue } from '@/utils/dates'
+import { recurrenceText } from '@/domain/recurrence'
 import {
   PRIORITY_LABEL,
   STATUS_LABEL,
@@ -35,210 +21,147 @@ import {
   type Project,
   type Recurrence,
   type TaskStatus,
-} from "@/types";
+} from '@/types'
+import { SimpleTooltip } from './tooltip'
 
 export function MonoText({
   children,
-  sx,
+  className,
 }: {
-  children: ReactNode;
-  sx?: object;
+  children: ReactNode
+  className?: string
 }) {
   return (
-    <Box
-      component="span"
-      sx={{ fontFamily: mono, fontVariantNumeric: "tabular-nums", ...sx }}
+    <span
+      className={`font-mono tabular-nums ${className ?? ''}`}
+      style={{ fontFamily: mono }}
     >
       {children}
-    </Box>
-  );
+    </span>
+  )
 }
 
 export function PriorityChip({
   priority,
-  size = "small",
+  size = 'small',
 }: {
-  priority: Priority;
-  size?: "small" | "medium";
+  priority: Priority
+  size?: 'small' | 'medium'
 }) {
-  const theme = useTheme();
-  const dark = theme.palette.mode === "dark";
-  const dotColor = PRIORITY_COLOR[priority];
-  const textColor = PRIORITY_TEXT_COLOR[dark ? "dark" : "light"][priority];
+  const dotColor = PRIORITY_COLOR[priority]
 
   return (
-    <Chip
-      size={size}
-      label={PRIORITY_LABEL[priority]}
-      icon={
-        <Box
-          sx={{
-            width: 6,
-            height: 6,
-            borderRadius: "50%",
-            bgcolor: dotColor,
-            ml: "6px !important",
-            flexShrink: 0,
-          }}
-        />
-      }
-      variant="outlined"
-      sx={{
-        color: textColor,
-        borderColor: alpha(dotColor, dark ? 0.32 : 0.28),
-        bgcolor: alpha(dotColor, dark ? 0.12 : 0.08),
-        fontFamily: mono,
-        fontSize: size === "small" ? "0.6875rem" : "0.75rem",
-        fontWeight: 650,
-        letterSpacing: "0.02em",
-        transition: `all ${COMPONENT.transitionFast}`,
-        "&:hover": {
-          bgcolor: alpha(dotColor, dark ? 0.18 : 0.14),
-          borderColor: alpha(dotColor, dark ? 0.45 : 0.38),
-        },
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-medium transition-all ${
+        size === 'small' ? 'text-[11px]' : 'text-xs'
+      }`}
+      style={{
+        backgroundColor: `${dotColor}15`,
+        color: dotColor,
       }}
-    />
-  );
+    >
+      <span
+        className="w-1.5 h-1.5 rounded-full shrink-0"
+        style={{ backgroundColor: dotColor }}
+      />
+      {PRIORITY_LABEL[priority]}
+    </span>
+  )
 }
 
 export function PriorityDot({ priority }: { priority: Priority }) {
   return (
-    <Tooltip title={"Prioridad " + PRIORITY_LABEL[priority].toLowerCase()}>
-      <Box
-        aria-label={"Prioridad " + PRIORITY_LABEL[priority]}
-        sx={{
-          width: 8,
-          height: 8,
-          borderRadius: "50%",
-          flexShrink: 0,
-          bgcolor: PRIORITY_COLOR[priority],
-        }}
+    <SimpleTooltip content={`Prioridad ${PRIORITY_LABEL[priority].toLowerCase()}`}>
+      <span
+        aria-label={`Prioridad ${PRIORITY_LABEL[priority]}`}
+        className="w-2 h-2 rounded-full shrink-0 inline-block transition-transform hover:scale-125 cursor-pointer shadow-xs"
+        style={{ backgroundColor: PRIORITY_COLOR[priority] }}
       />
-    </Tooltip>
-  );
+    </SimpleTooltip>
+  )
 }
 
 export function StatusChip({ status }: { status: TaskStatus }) {
-  const theme = useTheme();
-  const dark = theme.palette.mode === "dark";
-  const dotColor = STATUS_COLOR[status];
-  const textColor = STATUS_TEXT_COLOR[dark ? "dark" : "light"][status];
+  const dotColor = STATUS_COLOR[status]
 
   return (
-    <Chip
-      size="small"
-      label={STATUS_LABEL[status]}
-      icon={
-        <Box
-          sx={{
-            width: 6,
-            height: 6,
-            borderRadius: "50%",
-            bgcolor: dotColor,
-            ml: "6px !important",
-            flexShrink: 0,
-          }}
-        />
-      }
-      variant="outlined"
-      sx={{
-        color: textColor,
-        bgcolor: alpha(dotColor, dark ? 0.12 : 0.08),
-        border: "1px solid",
-        borderColor: alpha(dotColor, dark ? 0.28 : 0.24),
-        fontWeight: 650,
-        fontSize: "0.75rem",
-        letterSpacing: "0.01em",
-        transition: `all ${COMPONENT.transitionFast}`,
-        "&:hover": {
-          bgcolor: alpha(dotColor, dark ? 0.18 : 0.14),
-          borderColor: alpha(dotColor, dark ? 0.42 : 0.36),
-        },
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-all"
+      style={{
+        backgroundColor: `${dotColor}15`,
+        color: dotColor,
       }}
-    />
-  );
+    >
+      <span
+        className="w-1.5 h-1.5 rounded-full shrink-0"
+        style={{ backgroundColor: dotColor }}
+      />
+      {STATUS_LABEL[status]}
+    </span>
+  )
 }
 
 export function ProjectChip({
   project,
   onClick,
 }: {
-  project: Project | null;
-  onClick?: () => void;
+  project: Project | null
+  onClick?: () => void
 }) {
-  if (!project) return null;
+  if (!project) return null
   return (
-    <Chip
-      size="small"
-      label={project.name}
+    <button
+      type="button"
       onClick={onClick}
-      icon={
-        <Box
-          sx={{
-            width: 8,
-            height: 8,
-            borderRadius: "2px",
-            bgcolor: project.color,
-            ml: "8px !important",
-          }}
-        />
-      }
-      sx={{
-        bgcolor: alpha(project.color, 0.1),
-        color: "text.primary",
-        cursor: onClick ? "pointer" : "default",
-      }}
-    />
-  );
+      disabled={!onClick}
+      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium border border-border/40 transition-colors ${
+        onClick ? 'hover:bg-muted cursor-pointer' : 'cursor-default'
+      }`}
+      style={{ backgroundColor: `${project.color}12` }}
+    >
+      <span
+        className="w-2 h-2 rounded-xs shrink-0"
+        style={{ backgroundColor: project.color }}
+      />
+      <span className="truncate max-w-[130px] text-foreground">{project.name}</span>
+    </button>
+  )
 }
 
 export function DueChip({
   dueAt,
   completedAt,
 }: {
-  dueAt: string;
-  completedAt: string | null;
+  dueAt: string
+  completedAt: string | null
 }) {
-  const late = isOverdue(dueAt, completedAt);
-  const theme = useTheme();
-  const color = late ? theme.palette.error.main : theme.palette.text.secondary;
+  const late = isOverdue(dueAt, completedAt)
+
   return (
-    <Chip
-      size="small"
-      variant="outlined"
-      icon={
-        late ? (
-          <EventBusyIcon sx={{ fontSize: 14 }} />
-        ) : (
-          <EventIcon sx={{ fontSize: 14 }} />
-        )
-      }
-      label={dueLabel(dueAt)}
-      sx={{
-        color,
-        borderColor: alpha(color, 0.4),
-        bgcolor: late ? alpha(theme.palette.error.main, 0.08) : "transparent",
-        fontFamily: mono,
-        fontVariantNumeric: "tabular-nums",
-        fontFeatureSettings: '"tnum" 1',
-        fontSize: "0.6875rem",
-        borderRadius: `${COMPONENT.radiusChip}px`,
-        "& .MuiChip-icon": { color },
-      }}
-    />
-  );
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+        late
+          ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20'
+          : 'bg-muted/70 text-muted-foreground border border-border/40'
+      }`}
+    >
+      {late ? (
+        <CalendarX className="w-3 h-3 shrink-0 text-rose-500" />
+      ) : (
+        <Calendar className="w-3 h-3 shrink-0 text-muted-foreground/70" />
+      )}
+      <span className="font-sans leading-none">{dueLabel(dueAt)}</span>
+    </span>
+  )
 }
 
 export function RecurrenceChip({ recurrence }: { recurrence: Recurrence }) {
   return (
-    <Chip
-      size="small"
-      variant="outlined"
-      icon={<RepeatIcon sx={{ fontSize: 14 }} />}
-      label={recurrenceText(recurrence)}
-      sx={{ color: "text.secondary" }}
-    />
-  );
+    <span className="inline-flex items-center gap-1 rounded-md border border-border/40 px-2 py-0.5 text-[11px] text-muted-foreground bg-muted/50">
+      <Repeat className="w-3 h-3 shrink-0" />
+      <span>{recurrenceText(recurrence)}</span>
+    </span>
+  )
 }
 
 export function SectionTitle({
@@ -246,46 +169,31 @@ export function SectionTitle({
   action,
   icon,
 }: {
-  children: ReactNode;
-  action?: ReactNode;
-  icon?: ReactNode;
+  children: ReactNode
+  action?: ReactNode
+  icon?: ReactNode
 }) {
   return (
-    <Stack
-      direction="row"
-      alignItems="center"
-      justifyContent="space-between"
-      sx={{ mb: 1.5 }}
-    >
-      <Stack direction="row" alignItems="center" spacing={0.75}>
-        {icon ? (
-          <Box
-            sx={{
-              display: "flex",
-              color: "text.secondary",
-              "& svg": { fontSize: 18 },
-            }}
-          >
-            {icon}
-          </Box>
-        ) : null}
-        <Typography variant="overline" color="text.secondary">
+    <div className="flex items-center justify-between gap-2 mb-3">
+      <div className="flex items-center gap-1.5">
+        {icon && <span className="text-muted-foreground [&_svg]:w-4 [&_svg]:h-4">{icon}</span>}
+        <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
           {children}
-        </Typography>
-      </Stack>
+        </h4>
+      </div>
       {action}
-    </Stack>
-  );
+    </div>
+  )
 }
 
 interface KpiCardProps {
-  label: string;
-  value: ReactNode;
-  unit?: string;
-  delta?: number | null;
-  hint?: string;
-  accent?: string;
-  icon?: ReactNode;
+  label: string
+  value: ReactNode
+  unit?: string
+  delta?: number | null
+  hint?: string
+  accent?: string
+  icon?: ReactNode
 }
 
 export function KpiCard({
@@ -294,163 +202,69 @@ export function KpiCard({
   unit,
   delta,
   hint,
-  accent,
+  accent = 'var(--primary)',
   icon,
 }: KpiCardProps) {
-  const theme = useTheme();
-  const tone = accent ?? theme.palette.primary.main;
   const trend =
     delta === null || delta === undefined || delta === 0
-      ? {
-          icon: <TrendingFlatIcon sx={{ fontSize: 16 }} />,
-          color: theme.palette.text.secondary,
-        }
+      ? { icon: <Minus className="w-3.5 h-3.5" />, color: 'text-muted-foreground' }
       : delta > 0
-        ? {
-            icon: <TrendingUpIcon sx={{ fontSize: 16 }} />,
-            color: theme.palette.success.main,
-          }
-        : {
-            icon: <TrendingDownIcon sx={{ fontSize: 16 }} />,
-            color: theme.palette.error.main,
-          };
+        ? { icon: <TrendingUp className="w-3.5 h-3.5" />, color: 'text-emerald-500' }
+        : { icon: <TrendingDown className="w-3.5 h-3.5" />, color: 'text-rose-500' }
 
   return (
-    <Paper
-      sx={{
-        p: 2,
-        border: "1px solid",
-        borderColor: "divider",
-        borderRadius: `${COMPONENT.radiusCard}px`,
-        position: "relative",
-        overflow: "hidden",
-        height: "100%",
-        bgcolor: (t) =>
-          t.palette.mode === "dark"
-            ? alpha(t.palette.background.paper, 0.88)
-            : "background.paper",
-        boxShadow: (t) =>
-          t.palette.mode === "dark"
-            ? COMPONENT.shadowDark.card
-            : COMPONENT.shadowLight.card,
-        transition: `transform ${COMPONENT.transitionNormal}, box-shadow ${COMPONENT.transitionNormal}, border-color ${COMPONENT.transitionNormal}`,
-        "&:hover": {
-          borderColor: alpha(tone, 0.5),
-          boxShadow: (t) =>
-            t.palette.mode === "dark"
-              ? `0 12px 28px -4px rgba(0, 0, 0, 0.65), 0 0 0 1px ${alpha(tone, 0.35)}, 0 0 20px -4px ${alpha(tone, 0.25)}`
-              : `0 12px 24px -4px rgba(15, 23, 42, 0.08), 0 4px 8px -2px rgba(15, 23, 42, 0.04), 0 0 0 1px ${alpha(tone, 0.28)}`,
-          transform: "translateY(-2.5px)",
-        },
-        "&::after": {
-          content: '""',
-          position: "absolute",
-          top: -24,
-          right: -24,
-          width: 96,
-          height: 96,
-          borderRadius: "50%",
-          background: alpha(tone, 0.08),
-          filter: "blur(24px)",
-          pointerEvents: "none",
-          opacity: 0,
-          transition: "opacity 250ms ease",
-        },
-        "&:hover::after": {
-          opacity: 1,
-        },
-      }}
-    >
-      <Stack
-        direction="row"
-        alignItems="center"
-        justifyContent="space-between"
-        sx={{ mb: 0.5 }}
-      >
-        <Typography
-          variant="overline"
-          color="text.secondary"
-          sx={{ lineHeight: 1.2 }}
-        >
+    <div className="group relative overflow-hidden rounded-xl border border-border/80 bg-card p-3.5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm">
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">
           {label}
-        </Typography>
-        {icon ? (
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 30,
-              height: 30,
-              borderRadius: `${COMPONENT.radiusButton}px`,
-              bgcolor: alpha(tone, 0.1),
-              border: "1px solid",
-              borderColor: alpha(tone, 0.18),
-              color: tone,
+        </span>
+        {icon && (
+          <div
+            className="flex items-center justify-center w-6 h-6 rounded-md text-xs shrink-0"
+            style={{
+              backgroundColor: `${accent}15`,
+              color: accent,
             }}
           >
             {icon}
-          </Box>
-        ) : null}
-      </Stack>
-      <Stack direction="row" alignItems="baseline" spacing={0.75}>
-        <Typography
-          sx={{
-            fontFamily: mono,
-            fontSize: TYPOGRAPHY.headline.fontSize,
-            fontWeight: 700,
-            lineHeight: 1.15,
-            letterSpacing: "-0.025em",
-            fontVariantNumeric: "tabular-nums",
-            fontFeatureSettings: '"tnum" 1',
-          }}
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-baseline gap-1.5">
+        <span
+          className="text-2xl font-bold tracking-tight text-foreground font-mono tabular-nums"
+          style={{ fontFamily: mono }}
         >
           {value}
-        </Typography>
-        {unit ? (
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ fontFamily: mono, fontSize: "0.8125rem", fontWeight: 500 }}
-          >
+        </span>
+        {unit && (
+          <span className="text-xs font-medium text-muted-foreground font-mono">
             {unit}
-          </Typography>
-        ) : null}
-      </Stack>
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={0.5}
-        sx={{ mt: 0.5, minHeight: 20 }}
-      >
-        {delta !== undefined && delta !== null ? (
-          <Box
-            sx={{ display: "flex", alignItems: "center", color: trend.color }}
-          >
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground min-h-[18px]">
+        {delta !== undefined && delta !== null && (
+          <span className={`inline-flex items-center gap-0.5 font-semibold ${trend.color}`}>
             {trend.icon}
-            <MonoText sx={{ fontSize: "0.75rem", ml: 0.25, fontWeight: 600 }}>
-              {delta > 0 ? "+" : ""}
-              {delta}
-            </MonoText>
-          </Box>
-        ) : null}
-        {hint ? (
-          <Typography variant="caption" color="text.secondary">
-            {hint}
-          </Typography>
-        ) : null}
-      </Stack>
-    </Paper>
-  );
+            <span className="font-mono">{delta > 0 ? `+${delta}` : delta}</span>
+          </span>
+        )}
+        {hint && <span className="text-[11px] truncate">{hint}</span>}
+      </div>
+    </div>
+  )
 }
 
 export interface EmptyStateProps {
-  icon?: ReactNode;
-  title: string;
-  description?: string;
-  action?: ReactNode;
-  compact?: boolean;
-  sx?: SxProps<Theme>;
+  icon?: ReactNode
+  title: string
+  description?: string
+  action?: ReactNode
+  compact?: boolean
+  className?: string
 }
 
 export function EmptyState({
@@ -459,168 +273,49 @@ export function EmptyState({
   description,
   action,
   compact = false,
-  sx,
+  className,
 }: EmptyStateProps) {
   return (
-    <Stack
-      alignItems="center"
-      justifyContent="center"
-      spacing={compact ? 1.25 : 1.75}
-      sx={[
-        {
-          py: compact ? 3 : 5,
-          px: compact ? 2 : 3,
-          textAlign: "center",
-          color: "text.secondary",
-        },
-        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
-      ]}
+    <div
+      className={`flex flex-col items-center justify-center text-center text-muted-foreground ${
+        compact ? 'py-6 px-3' : 'py-10 px-4'
+      } ${className ?? ''}`}
     >
-      {icon ? (
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: compact ? 44 : 60,
-            height: compact ? 44 : 60,
-            borderRadius: "50%",
-            bgcolor: (t) =>
-              alpha(
-                t.palette.primary.main,
-                t.palette.mode === "dark" ? 0.12 : 0.08,
-              ),
-            border: "1px solid",
-            borderColor: (t) =>
-              alpha(
-                t.palette.primary.main,
-                t.palette.mode === "dark" ? 0.28 : 0.2,
-              ),
-            boxShadow: (t) =>
-              t.palette.mode === "dark"
-                ? `0 0 32px 0 ${alpha(t.palette.primary.main, 0.28)}, 0 4px 16px 0 rgba(0, 0, 0, 0.3)`
-                : `0 0 28px 0 ${alpha(t.palette.primary.main, 0.18)}, 0 4px 12px 0 ${alpha(t.palette.primary.main, 0.08)}`,
-            color: "primary.main",
-            fontSize: compact ? 22 : 28,
-            mb: 0.5,
-            transition: `transform ${COMPONENT.transitionNormal}, box-shadow ${COMPONENT.transitionNormal}`,
-            "&:hover": {
-              transform: "scale(1.05)",
-              boxShadow: (t) =>
-                t.palette.mode === "dark"
-                  ? `0 0 40px 2px ${alpha(t.palette.primary.main, 0.38)}, 0 6px 20px 0 rgba(0, 0, 0, 0.4)`
-                  : `0 0 36px 2px ${alpha(t.palette.primary.main, 0.26)}, 0 6px 16px 0 ${alpha(t.palette.primary.main, 0.12)}`,
-            },
-            "& svg": { fontSize: compact ? 22 : 28, color: "primary.main" },
-          }}
+      {icon && (
+        <div
+          className={`flex items-center justify-center rounded-full bg-primary/10 border border-primary/20 text-primary mb-3 shadow-inner ${
+            compact ? 'w-10 h-10 [&_svg]:w-5 [&_svg]:h-5' : 'w-14 h-14 [&_svg]:w-7 [&_svg]:h-7'
+          }`}
         >
           {icon}
-        </Box>
-      ) : null}
-      <Typography
-        variant={compact ? "subtitle2" : "h6"}
-        color="text.primary"
-        sx={{
-          fontWeight: 650,
-          letterSpacing: "-0.015em",
-          textWrap: "balance",
-          lineHeight: 1.35,
-        }}
-      >
+        </div>
+      )}
+      <h3 className={`font-semibold tracking-tight text-foreground ${compact ? 'text-sm' : 'text-base'}`}>
         {title}
-      </Typography>
-      {description ? (
-        <Typography
-          variant={compact ? "caption" : "body2"}
-          color="text.secondary"
-          sx={{
-            maxWidth: compact ? 320 : 420,
-            lineHeight: 1.6,
-            textWrap: "balance",
-          }}
-        >
+      </h3>
+      {description && (
+        <p className={`mt-1 text-muted-foreground leading-relaxed max-w-sm ${compact ? 'text-xs' : 'text-sm'}`}>
           {description}
-        </Typography>
-      ) : null}
-      {action ? (
-        <Box
-          sx={{
-            mt: compact ? 0.75 : 1.25,
-            "& .MuiButton-root": {
-              px: 2.25,
-              py: 0.85,
-              fontWeight: 600,
-              fontSize: "0.875rem",
-              boxShadow: (t) =>
-                t.palette.mode === "dark"
-                  ? `0 4px 14px -2px ${alpha(t.palette.primary.main, 0.4)}`
-                  : `0 4px 14px -2px ${alpha(t.palette.primary.main, 0.25)}`,
-              "&:hover": {
-                transform: "translateY(-1px)",
-              },
-            },
-          }}
-        >
-          {action}
-        </Box>
-      ) : null}
-    </Stack>
-  );
+        </p>
+      )}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  )
 }
 
 export function Kbd({
   children,
-  sx,
+  className,
 }: {
-  children: ReactNode;
-  sx?: SxProps<Theme>;
+  children: ReactNode
+  className?: string
 }) {
   return (
-    <Box
-      component="kbd"
-      sx={[
-        {
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          minWidth: 20,
-          height: 20,
-          px: 0.65,
-          py: 0,
-          fontFamily: mono,
-          fontSize: "0.6875rem",
-          fontWeight: 600,
-          lineHeight: 1,
-          borderRadius: `${COMPONENT.radiusChip}px`,
-          border: "1px solid",
-          borderColor: (t) =>
-            t.palette.mode === "dark"
-              ? "rgba(255, 255, 255, 0.12)"
-              : "rgba(15, 23, 42, 0.14)",
-          borderBottom: (t) =>
-            t.palette.mode === "dark"
-              ? "2px solid rgba(255, 255, 255, 0.22)"
-              : "2px solid rgba(15, 23, 42, 0.22)",
-          background: (t) =>
-            t.palette.mode === "dark"
-              ? "linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%)"
-              : `linear-gradient(180deg, ${PRIMITIVE.white} 0%, ${PRIMITIVE.slate[100]} 100%)`,
-          boxShadow: (t) =>
-            t.palette.mode === "dark"
-              ? "inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 0, 0, 0.4)"
-              : "inset 0 1px 0 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(15, 23, 42, 0.08)",
-          color: (t) =>
-            t.palette.mode === "dark"
-              ? "rgba(255, 255, 255, 0.85)"
-              : "rgba(15, 23, 42, 0.85)",
-          whiteSpace: "nowrap",
-          userSelect: "none",
-          verticalAlign: "middle",
-        },
-        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
-      ]}
+    <kbd
+      className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1 font-mono text-[10px] font-semibold rounded border border-border/60 bg-muted/50 text-muted-foreground shadow-2xs select-none ${className ?? ''}`}
+      style={{ fontFamily: mono }}
     >
       {children}
-    </Box>
-  );
+    </kbd>
+  )
 }

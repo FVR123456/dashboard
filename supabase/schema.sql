@@ -31,6 +31,8 @@ create table if not exists public.tasks (
   position     double precision not null default 0,
   parent_id    text,
   recurrence   jsonb,
+  cover_color  text,
+  links        jsonb not null default '[]'::jsonb,
   estimate_min integer,
   spent_min    integer not null default 0,
   created_at   timestamptz not null default now(),
@@ -106,7 +108,7 @@ select
   count(*) filter (where t.completed_at is not null)            as cerradas,
   coalesce(sum(t.spent_min), 0)                                 as minutos
 from public.tasks t
-left join public.projects p on p.id = t.project_id
+left join public.projects p on p.id = t.project_id and p.user_id = t.user_id
 group by t.user_id, coalesce(p.name, 'Sin proyecto');
 
 -- =============================================================================
@@ -129,6 +131,16 @@ declare
 begin
   if v_uid is null then
     raise exception 'No autenticado';
+  end if;
+
+  if p_projects is not null and jsonb_array_length(p_projects) > 100 then
+    raise exception 'El snapshot excede el límite de 100 proyectos' using errcode = 'check_violation';
+  end if;
+  if p_tasks is not null and jsonb_array_length(p_tasks) > 5000 then
+    raise exception 'El snapshot excede el límite de 5000 tareas' using errcode = 'check_violation';
+  end if;
+  if p_resources is not null and jsonb_array_length(p_resources) > 300 then
+    raise exception 'El snapshot excede el límite de 300 recursos' using errcode = 'check_violation';
   end if;
 
   -- 1. Eliminar datos existentes del usuario dentro de la transaccion
@@ -154,7 +166,7 @@ begin
   if p_tasks is not null and jsonb_array_length(p_tasks) > 0 then
     insert into public.tasks (
       id, user_id, title, notes, project_id, status, priority, tags,
-      due_at, completed_at, position, parent_id, recurrence, estimate_min, spent_min, created_at, updated_at
+      due_at, completed_at, position, parent_id, recurrence, cover_color, links, estimate_min, spent_min, created_at, updated_at
     )
     select
       (elem->>'id')::text,
@@ -170,6 +182,8 @@ begin
       coalesce((elem->>'position')::double precision, 0),
       elem->>'parent_id',
       elem->'recurrence',
+      elem->>'cover_color',
+      coalesce(elem->'links', '[]'::jsonb),
       (elem->>'estimate_min')::integer,
       coalesce((elem->>'spent_min')::integer, 0),
       coalesce((elem->>'created_at')::timestamptz, now()),
@@ -198,3 +212,7 @@ begin
   end if;
 end;
 $$;
+
+revoke execute on function public.import_snapshot(jsonb, jsonb, jsonb) from anon, public;
+grant execute on function public.import_snapshot(jsonb, jsonb, jsonb) to authenticated;
+

@@ -3,7 +3,7 @@ import confetti from 'canvas-confetti'
 /**
  * Paleta de colores festivos basada en los tokens de marca del dashboard.
  */
-const BRAND_CONFETTI_COLORS = ['#10069F', '#3EB7DE', '#22C55E', '#F59E0B', '#6366F1']
+const BRAND_CONFETTI_COLORS = ['#10069F', '#3EB7DE', '#22C55E', '#F59E0B', '#0284C7']
 
 /**
  * Sonido sintetizado sutil de confirmación háptica utilizando la Web Audio API nativa.
@@ -34,6 +34,9 @@ export function playHapticSound(type: 'click' | 'complete' | 'all-done' = 'click
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04)
       osc.start(now)
       osc.stop(now + 0.04)
+      osc.onended = () => {
+        void ctx.close().catch(() => {})
+      }
     } else if (type === 'complete') {
       osc.type = 'triangle'
       osc.frequency.setValueAtTime(587.33, now) // D5
@@ -42,6 +45,9 @@ export function playHapticSound(type: 'click' | 'complete' | 'all-done' = 'click
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16)
       osc.start(now)
       osc.stop(now + 0.16)
+      osc.onended = () => {
+        void ctx.close().catch(() => {})
+      }
     } else if (type === 'all-done') {
       const chords = [523.25, 659.25, 783.99, 1046.5] // C Major arpeggio
       chords.forEach((freq, idx) => {
@@ -55,6 +61,11 @@ export function playHapticSound(type: 'click' | 'complete' | 'all-done' = 'click
         subGain.connect(ctx.destination)
         subOsc.start(now + idx * 0.06)
         subOsc.stop(now + idx * 0.06 + 0.22)
+        if (idx === chords.length - 1) {
+          subOsc.onended = () => {
+            void ctx.close().catch(() => {})
+          }
+        }
       })
     }
   } catch {

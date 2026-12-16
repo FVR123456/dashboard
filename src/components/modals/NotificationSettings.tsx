@@ -1,19 +1,15 @@
 import { useState } from 'react'
-import Alert from '@mui/material/Alert'
-import Button from '@mui/material/Button'
-import FormControlLabel from '@mui/material/FormControlLabel'
-import Switch from '@mui/material/Switch'
-import { Stack, Typography } from '@/components/ui'
-import { SectionTitle } from '@/components/ui/bits'
-import Card from '@mui/material/Card'
-import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive'
+import { Switch } from '@/components/ui/switch'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Bell } from 'lucide-react'
 import {
   getNotificationPermission,
   requestNotificationPermission,
   useNotificationPreference,
 } from '@/utils/notifications'
 
-export function NotificationSettings() {
+export function NotificationSettings({ embedded = false }: { embedded?: boolean }) {
   const [enabled, setEnabled] = useNotificationPreference()
   const [permission, setPermission] = useState(() => getNotificationPermission())
 
@@ -27,41 +23,56 @@ export function NotificationSettings() {
     setPermission(result)
   }
 
+  const content = (
+    <div className="flex flex-col gap-3">
+      <label className="flex items-center gap-3 cursor-pointer text-sm font-medium text-foreground select-none">
+        <Switch checked={enabled} onCheckedChange={handleToggle} />
+        <span>Avisar cuando una tarea vence</span>
+      </label>
+
+      {permission === 'unsupported' ? (
+        <div className="rounded-md border border-blue-500/20 bg-blue-500/10 p-3 text-sm text-blue-600 dark:text-blue-400">
+          Tu navegador no soporta notificaciones.
+        </div>
+      ) : null}
+
+      {permission === 'denied' ? (
+        <div className="rounded-md border border-amber-500/20 bg-amber-500/10 p-3 text-sm text-amber-600 dark:text-amber-400">
+          Las notificaciones estan bloqueadas. Para activarlas, cambia el permiso del sitio desde los ajustes
+          de tu navegador (el candado junto a la barra de direcciones).
+        </div>
+      ) : null}
+
+      {permission === 'default' && enabled ? (
+        <Button variant="outline" size="sm" onClick={() => void handleRequestPermission()} className="self-start">
+          Activar notificaciones
+        </Button>
+      ) : null}
+
+      {permission === 'granted' && enabled ? (
+        <div className="rounded-md border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-600 dark:text-emerald-400">
+          Notificaciones activas para tareas que vencen hoy o estan vencidas.
+        </div>
+      ) : null}
+
+      <p className="text-xs text-muted-foreground leading-relaxed">
+        Revisamos tus tareas cada pocos minutos mientras el panel esta abierto y avisamos una vez por dia por
+        tarea.
+      </p>
+    </div>
+  )
+
+  if (embedded) {
+    return content
+  }
+
   return (
-    <Card sx={{ p: 2.5 }}>
-      <SectionTitle icon={<NotificationsActiveIcon />}>Notificaciones</SectionTitle>
-      <Stack spacing={1.5}>
-        <FormControlLabel
-          control={<Switch checked={enabled} onChange={(e) => handleToggle(e.target.checked)} />}
-          label="Avisar cuando una tarea vence"
-        />
-
-        {permission === 'unsupported' ? (
-          <Alert severity="info">Tu navegador no soporta notificaciones.</Alert>
-        ) : null}
-
-        {permission === 'denied' ? (
-          <Alert severity="warning">
-            Las notificaciones estan bloqueadas. Para activarlas, cambia el permiso del sitio desde los ajustes
-            de tu navegador (el candado junto a la barra de direcciones).
-          </Alert>
-        ) : null}
-
-        {permission === 'default' && enabled ? (
-          <Button variant="outlined" onClick={() => void handleRequestPermission()} sx={{ alignSelf: 'flex-start' }}>
-            Activar notificaciones
-          </Button>
-        ) : null}
-
-        {permission === 'granted' && enabled ? (
-          <Alert severity="success">Notificaciones activas para tareas que vencen hoy o estan vencidas.</Alert>
-        ) : null}
-
-        <Typography variant="caption" color="text.secondary">
-          Revisamos tus tareas cada pocos minutos mientras el panel esta abierto y avisamos una vez por dia por
-          tarea.
-        </Typography>
-      </Stack>
+    <Card className="p-5">
+      <div className="flex items-center gap-2 mb-3 font-semibold text-base">
+        <Bell className="h-4 w-4 text-muted-foreground" />
+        <span>Notificaciones</span>
+      </div>
+      {content}
     </Card>
   )
 }

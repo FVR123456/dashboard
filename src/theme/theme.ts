@@ -32,7 +32,7 @@ export const STATUS_TEXT_COLOR = STATUS_TEXT_TOKEN
 
 export const PRIORITY_TEXT_COLOR = PRIORITY_TEXT_TOKEN
 
-export const mono = "'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace"
+export const mono = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
 const sans = "'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
 
 export const GLASS = {
@@ -121,10 +121,8 @@ export function buildTheme(mode: 'light' | 'dark'): Theme {
             '*, *::before, *::after': {
               animationDuration: '0.01ms !important',
               animationIterationCount: '1 !important',
+              transitionDuration: '0.01ms !important',
               scrollBehavior: 'auto !important',
-            },
-            '*:not([role="dialog"]):not([role="alert"]):not(.MuiTooltip-popper)': {
-              transform: 'none !important',
             },
           },
           '::selection': { background: alpha(primary, 0.24) },
@@ -158,12 +156,10 @@ export function buildTheme(mode: 'light' | 'dark'): Theme {
             border: `1px solid ${theme.palette.divider}`,
             backgroundImage: 'none',
             borderRadius: COMPONENT.radiusCard,
-            boxShadow: dark ? COMPONENT.shadowDark.card : COMPONENT.shadowLight.card,
-            transition: `border-color ${COMPONENT.transitionNormal}, box-shadow ${COMPONENT.transitionNormal}, transform ${COMPONENT.transitionNormal}`,
+            boxShadow: 'none',
+            transition: `border-color ${COMPONENT.transitionNormal}`,
             '&:hover': {
               borderColor: dark ? 'rgba(56, 189, 248, 0.35)' : 'rgba(16, 6, 159, 0.22)',
-              boxShadow: dark ? COMPONENT.shadowDark.cardHover : COMPONENT.shadowLight.cardHover,
-              transform: 'translateY(-2px)',
             },
           },
         },
@@ -172,10 +168,10 @@ export function buildTheme(mode: 'light' | 'dark'): Theme {
         defaultProps: { elevation: 0 },
         styleOverrides: {
           root: {
-            backgroundColor: dark ? 'rgba(10, 14, 26, 0.85)' : 'rgba(255, 255, 255, 0.85)',
-            backdropFilter: COMPONENT.backdropBlur,
-            WebkitBackdropFilter: COMPONENT.backdropBlur,
-            borderBottom: `1px solid ${theme.palette.divider}`,
+            backgroundColor: dark ? '#0A0E1A' : '#F4F6F9',
+            backdropFilter: 'none',
+            WebkitBackdropFilter: 'none',
+            borderBottom: 'none',
             color: theme.palette.text.primary,
           },
         },
@@ -183,9 +179,9 @@ export function buildTheme(mode: 'light' | 'dark'): Theme {
       MuiDrawer: {
         styleOverrides: {
           paper: {
-            backgroundColor: dark ? 'rgba(10, 14, 26, 0.94)' : 'rgba(255, 255, 255, 0.94)',
-            backdropFilter: COMPONENT.backdropBlur,
-            WebkitBackdropFilter: COMPONENT.backdropBlur,
+            backgroundColor: dark ? '#0A0E1A' : '#F4F6F9',
+            backdropFilter: 'none',
+            WebkitBackdropFilter: 'none',
           },
         },
       },
@@ -206,14 +202,9 @@ export function buildTheme(mode: 'light' | 'dark'): Theme {
           sizeSmall: { minHeight: 32, px: 1.25 },
           sizeMedium: { minHeight: 38, px: 1.75 },
           contained: {
-            boxShadow: dark
-              ? `0 0 16px -2px rgba(56, 189, 248, 0.30)`
-              : `0 2px 8px -1px rgba(16, 6, 159, 0.28)`,
+            boxShadow: 'none',
             '&:hover': {
-              transform: 'translateY(-1px)',
-              boxShadow: dark
-                ? `0 4px 20px -2px rgba(56, 189, 248, 0.45)`
-                : `0 6px 18px -2px rgba(16, 6, 159, 0.35)`,
+              boxShadow: 'none',
             },
           },
           outlined: {

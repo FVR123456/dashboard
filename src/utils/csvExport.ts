@@ -9,8 +9,8 @@ const UTF8_BOM = '\uFEFF'
 export function csvEscape(value: string | number | null | undefined): string {
   if (value == null) return ''
   let str = String(value)
-  // Neutralizar inyección de fórmulas de hojas de cálculo (=, +, -, @, tab, cr)
-  if (/^[=+\-@\t\r]/.test(str)) {
+  // Neutralizar inyección de fórmulas de hojas de cálculo (=, +, -, @, |, tab, cr, lf, incluso con espacios iniciales)
+  if (/^[\s]*[=+\-@|\t\r\n]/.test(str)) {
     str = `'${str}`
   }
   if (/[",\n\r]/.test(str)) {

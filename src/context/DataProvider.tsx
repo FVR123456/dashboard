@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { nanoid } from 'nanoid'
 import { cloudBackend, localBackend, type Backend } from '@/services/storage'
-import { isCloud } from '@/services/supabase'
+import { isCloud, supabase } from '@/services/supabase'
 import { nextOccurrence } from '@/domain/recurrence'
 import { seedSnapshot } from '@/domain/seed'
 import { validateSnapshot } from '@/domain/validation'
@@ -20,6 +20,8 @@ import {
   emptySnapshot,
   PRIORITY_RANK,
   STATUS_LABEL,
+  type EntityRow,
+  type Note,
   type Project,
   type Resource,
   type Snapshot,
@@ -31,7 +33,9 @@ import { useToast } from './ToastProvider'
 
 type NewTask = Partial<Task> & { title: string }
 
-interface DataContextValue extends Snapshot {
+interface DataContextValue extends Omit<Snapshot, 'notes'> {
+  notes: Note[]
+  noteUrls: Record<string, string>
   loading: boolean
   error: string | null
   syncing: boolean
@@ -53,6 +57,11 @@ interface DataContextValue extends Snapshot {
   addResource: (input: Partial<Resource> & { title: string }) => Resource
   updateResource: (id: string, patch: Partial<Resource>) => void
   deleteResource: (id: string) => void
+  saveNote: (note: Note) => void
+  updateNote: (id: string, patch: Partial<Note>) => void
+  deleteNote: (id: string, opts?: { withUndo?: boolean }) => void
+  uploadNotePhotos: (noteId: string, files: File[]) => Promise<string[]>
+  discardNoteImages: (paths: string[]) => void
   importSnapshot: (snapshot: Snapshot) => Promise<void>
   resetAll: (withSeed: boolean) => Promise<void>
   projectById: (id: string | null) => Project | null
@@ -67,13 +76,28 @@ export function useData(): DataContextValue {
 }
 
 const now = () => new Date().toISOString()
+const NOTE_BUCKET = 'note-images'
+
+async function compressNoteImage(file: File): Promise<Blob> {
+  const bmp = await createImageBitmap(file)
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bmp.width * scale)
+  canvas.height = Math.round(bmp.height * scale)
+  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+  bmp.close()
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo procesar la imagen'))), 'image/jpeg', 0.82),
+  )
+}
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const notify = useToast()
-  const backend: Backend = isCloud ? cloudBackend : localBackend
+  const backend: Backend = isCloud && user?.id !== 'local' ? cloudBackend : localBackend
 
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot)
+  const [noteUrls, setNoteUrls] = useState<Record<string, string>>({})
   const snapshotRef = useRef<Snapshot>(snapshot)
   snapshotRef.current = snapshot
 
@@ -115,10 +139,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setLoadEpoch((prev) => prev + 1)
   }, [])
 
+  const signNoteUrls = useCallback(
+    async (paths: string[]) => {
+      if (backend.kind !== 'cloud' || !supabase || paths.length === 0) return
+      const { data } = await supabase.storage.from(NOTE_BUCKET).createSignedUrls(paths, 60 * 60 * 12)
+      const entries = (data ?? []).filter((d) => d.path && d.signedUrl).map((d) => [d.path!, d.signedUrl])
+      if (entries.length) setNoteUrls((u) => ({ ...u, ...Object.fromEntries(entries) }))
+    },
+    [backend.kind],
+  )
+
   useEffect(() => {
     let active = true
     if (!user) {
       setSnapshot(emptySnapshot())
+      setNoteUrls({})
       setLoading(false)
       setError(null)
       return
@@ -131,7 +166,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       .then(async (data) => {
         if (!active) return
         const isEmpty =
-          data.tasks.length === 0 && data.projects.length === 0 && data.resources.length === 0
+          data.tasks.length === 0 &&
+          data.projects.length === 0 &&
+          data.resources.length === 0 &&
+          (data.notes?.length ?? 0) === 0
         if (isEmpty) {
           const seeded = seedSnapshot()
           await backend.replaceAll(seeded, user.id)
@@ -140,6 +178,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         } else {
           // No deduplicar heurísticamente por título para evitar eliminar recurrentes legítimas.
           setSnapshot(data)
+          void signNoteUrls((data.notes ?? []).flatMap((n) => n.images))
         }
         setError(null)
       })
@@ -159,9 +198,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const uid = user?.id ?? 'local'
 
   const persist = useCallback(
-    (entity: keyof Snapshot, rows: (Task | Project | Resource)[]) => {
+    (entity: keyof Snapshot, rows: EntityRow[]) => {
       if (rows.length === 0) return
-      track(enqueueWrite(() => backend.put(entity, rows as never, uid)))
+      track(enqueueWrite(() => backend.put(entity, rows, uid)))
     },
     [enqueueWrite, track, uid],
   )
@@ -248,7 +287,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           ...target,
           ...patch,
           id: nextSpawnedId,
-          status: 'todo',
+          status: 'todo' as TaskStatus,
           completedAt: null,
           spentMin: 0,
           dueAt: nextOccurrence(nextRecurrence, patch.dueAt !== undefined ? patch.dueAt : target.dueAt),
@@ -263,7 +302,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           ...st,
           id: nanoid(10),
           parentId: nextSpawnedId,
-          status: 'todo',
+          status: 'todo' as TaskStatus,
           completedAt: null,
           spentMin: 0,
           createdAt: now(),
@@ -443,7 +482,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         spawnedNextTask = {
           ...task,
           id: nextSpawnedId,
-          status: 'todo',
+          status: 'todo' as TaskStatus,
           completedAt: null,
           spentMin: 0,
           dueAt: nextOccurrence(nextRecurrence, task.dueAt),
@@ -457,7 +496,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           ...st,
           id: nanoid(10),
           parentId: nextSpawnedId,
-          status: 'todo',
+          status: 'todo' as TaskStatus,
           completedAt: null,
           spentMin: 0,
           createdAt: now(),
@@ -636,25 +675,61 @@ export function DataProvider({ children }: { children: ReactNode }) {
       let maxPos = targetColumn.reduce((m, t) => Math.max(m, t.position), 0)
 
       const touched: Task[] = []
+      const spawnedTasks: Task[] = []
       const movedMap = new Map<string, Task>()
       for (const task of toMove) {
         maxPos += 1
+        const completing = toStatus === 'done' && task.status !== 'done'
+        let nextSpawnedId: string | null = null
+        if (completing && task.recurrence) {
+          nextSpawnedId = nanoid(10)
+          const spawnedNextTask: Task = {
+            ...task,
+            id: nextSpawnedId,
+            status: 'todo' as TaskStatus,
+            completedAt: null,
+            spentMin: 0,
+            dueAt: nextOccurrence(task.recurrence, task.dueAt),
+            recurrence: { ...task.recurrence, nextId: null },
+            recurrenceNextId: null,
+            createdAt: now(),
+            updatedAt: now(),
+          }
+          const childSubtasks = curTasks.filter((t) => t.parentId === task.id)
+          const spawnedSubtasks = childSubtasks.map((st) => ({
+            ...st,
+            id: nanoid(10),
+            parentId: nextSpawnedId,
+            status: 'todo' as TaskStatus,
+            completedAt: null,
+            spentMin: 0,
+            createdAt: now(),
+            updatedAt: now(),
+          }))
+          spawnedTasks.push(spawnedNextTask, ...spawnedSubtasks)
+        }
+
         const updated: Task = {
           ...task,
           status: toStatus,
           position: maxPos,
           completedAt: toStatus === 'done' ? (task.completedAt ?? now()) : null,
+          recurrence: task.recurrence
+            ? { ...task.recurrence, nextId: completing ? nextSpawnedId : (task.recurrence.nextId ?? null) }
+            : null,
+          recurrenceNextId: completing ? nextSpawnedId : task.recurrenceNextId,
           updatedAt: now(),
         }
         touched.push(updated)
         movedMap.set(task.id, updated)
       }
 
+      const allWrites = [...touched, ...spawnedTasks]
       setSnapshot((s) => ({
         ...s,
-        tasks: s.tasks.map((t) => movedMap.get(t.id) ?? t),
+        tasks: [...spawnedTasks, ...s.tasks.map((t) => movedMap.get(t.id) ?? t)],
       }))
-      persist('tasks', touched)
+      persist('tasks', allWrites)
       notify(`Se movieron ${touched.length} tarjetas a ${STATUS_LABEL[toStatus]}`, {
         severity: 'success',
         actionLabel: 'Deshacer',
@@ -779,6 +854,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         ...s,
         projects: s.projects.filter((p) => p.id !== id),
         tasks: s.tasks.map((t) => (t.projectId === id ? { ...t, projectId: null, updatedAt: now() } : t)),
+        notes: (s.notes ?? []).map((n) => (n.projectId === id ? { ...n, projectId: null } : n)),
       }))
       drop('projects', [id])
       if (orphaned.length > 0) {
@@ -835,6 +911,98 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [drop],
   )
 
+  /* ---------------------------------------------------------------- notas */
+
+  const discardNoteImages = useCallback(
+    (paths: string[]) => {
+      if (backend.kind === 'cloud' && supabase && paths.length > 0) {
+        void supabase.storage.from(NOTE_BUCKET).remove(paths)
+      }
+    },
+    [backend.kind],
+  )
+
+  const saveNote = useCallback(
+    (note: Note) => {
+      setSnapshot((s) => ({
+        ...s,
+        notes: [note, ...(s.notes ?? []).filter((x) => x.id !== note.id)],
+      }))
+      persist('notes', [note])
+    },
+    [persist],
+  )
+
+  const updateNote = useCallback(
+    (id: string, patch: Partial<Note>) => {
+      const target = (snapshotRef.current.notes ?? []).find((n) => n.id === id)
+      if (!target) return
+      const updated: Note = { ...target, ...patch, updatedAt: patch.updatedAt ?? now() }
+      setSnapshot((s) => ({
+        ...s,
+        notes: (s.notes ?? []).map((n) => (n.id === id ? updated : n)),
+      }))
+      persist('notes', [updated])
+    },
+    [persist],
+  )
+
+  const deleteNote = useCallback(
+    (id: string, opts?: { withUndo?: boolean }) => {
+      const target = (snapshotRef.current.notes ?? []).find((n) => n.id === id)
+      if (!target) return
+      setSnapshot((s) => ({
+        ...s,
+        notes: (s.notes ?? []).filter((n) => n.id !== id),
+      }))
+      drop('notes', [id])
+
+      if (!opts?.withUndo) {
+        discardNoteImages(target.images)
+        return
+      }
+
+      const purgeTimer = setTimeout(() => discardNoteImages(target.images), 6000)
+      notify('Nota eliminada', {
+        duration: 5500,
+        actionLabel: 'Deshacer',
+        onAction: () => {
+          clearTimeout(purgeTimer)
+          setSnapshot((s) => ({
+            ...s,
+            notes: [target, ...(s.notes ?? []).filter((n) => n.id !== target.id)],
+          }))
+          persist('notes', [target])
+        },
+      })
+    },
+    [discardNoteImages, drop, notify, persist],
+  )
+
+  const uploadNotePhotos = useCallback(
+    async (noteId: string, files: File[]): Promise<string[]> => {
+      if (backend.kind !== 'cloud' || !supabase) return []
+      const paths: string[] = []
+      try {
+        for (const file of files.filter((f) => f.type.startsWith('image/'))) {
+          const blob = await compressNoteImage(file)
+          const path = `${uid}/${noteId}/${nanoid(8)}.jpg`
+          const { error: upErr } = await supabase.storage
+            .from(NOTE_BUCKET)
+            .upload(path, blob, { contentType: 'image/jpeg' })
+          if (upErr) throw upErr
+          paths.push(path)
+        }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : 'Error desconocido'
+        notify('No se pudo subir la foto: ' + msg, { severity: 'error', duration: 6000 })
+      }
+      await signNoteUrls(paths)
+      return paths
+    },
+    [backend.kind, notify, signNoteUrls, uid],
+  )
+
   /* ------------------------------------------------------------- masivos */
 
   const importSnapshot = useCallback(
@@ -843,9 +1011,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       // Guardar primero en backend para no reemplazar estado si falla la persistencia
       await backend.replaceAll(validated, uid)
       setSnapshot(validated)
+      void signNoteUrls((validated.notes ?? []).flatMap((n) => n.images))
       notify('Datos importados con éxito', { severity: 'success' })
     },
-    [backend, notify, uid],
+    [backend, notify, signNoteUrls, uid],
   )
 
   const resetAll = useCallback(
@@ -866,6 +1035,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const value = useMemo<DataContextValue>(
     () => ({
       ...snapshot,
+      notes: snapshot.notes ?? [],
+      noteUrls,
       loading,
       error,
       syncing,
@@ -887,12 +1058,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
       addResource,
       updateResource,
       deleteResource,
+      saveNote,
+      updateNote,
+      deleteNote,
+      uploadNotePhotos,
+      discardNoteImages,
       importSnapshot,
       resetAll,
       projectById,
     }),
     [
       snapshot,
+      noteUrls,
       loading,
       error,
       syncing,
@@ -914,6 +1091,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       addResource,
       updateResource,
       deleteResource,
+      saveNote,
+      updateNote,
+      deleteNote,
+      uploadNotePhotos,
+      discardNoteImages,
       importSnapshot,
       resetAll,
       projectById,

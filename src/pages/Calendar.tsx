@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -12,38 +12,9 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
-import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
-import Card from '@mui/material/Card'
-import Checkbox from '@mui/material/Checkbox'
-import Chip from '@mui/material/Chip'
-import Collapse from '@mui/material/Collapse'
-import Divider from '@mui/material/Divider'
-import Drawer from '@mui/material/Drawer'
-import FormControlLabel from '@mui/material/FormControlLabel'
-import IconButton from '@mui/material/IconButton'
-import MenuItem from '@mui/material/MenuItem'
-import Paper from '@mui/material/Paper'
-import Popover from '@mui/material/Popover'
-import { Stack, Typography } from '@/components/ui'
-import TextField from '@mui/material/TextField'
-import ToggleButton from '@mui/material/ToggleButton'
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
-import Tooltip from '@mui/material/Tooltip'
-import { alpha, useTheme } from '@mui/material/styles'
-import AddIcon from '@mui/icons-material/Add'
-import CalendarMonthIcon from '@mui/icons-material/CalendarMonth'
-import CalendarViewWeekIcon from '@mui/icons-material/CalendarViewWeek'
-import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
-import ChevronRightIcon from '@mui/icons-material/ChevronRight'
-import CloseIcon from '@mui/icons-material/Close'
-import DragIndicatorIcon from '@mui/icons-material/DragIndicator'
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
-import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted'
-import InboxIcon from '@mui/icons-material/Inbox'
-import TodayIcon from '@mui/icons-material/Today'
 import {
   addDays,
+  startOfDay,
   addMonths,
   addWeeks,
   endOfMonth,
@@ -51,7 +22,6 @@ import {
   format,
   getMonth,
   getYear,
-  isSameDay,
   isSameMonth,
   isToday,
   parseISO,
@@ -62,11 +32,35 @@ import {
   subMonths,
   subWeeks,
 } from 'date-fns'
+import {
+  Calendar as CalendarIcon,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  GripVertical,
+  Inbox,
+  List,
+  Plus,
+  X,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Badge } from '@/components/ui/badge'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { SimpleTooltip } from '@/components/ui/tooltip'
 import { dayKey, isOverdue, LOCALE } from '@/utils/dates'
 import { useData, useUi } from '@/hooks'
 import { QuickAdd } from '@/components/tasks/QuickAdd'
 import { PriorityDot, ProjectChip } from '@/components/ui/bits'
-import { COMPONENT, PRIORITY_COLOR, mono } from '@/theme'
+import { mono } from '@/theme'
 import type { Task } from '@/types'
 
 const WEEKDAY_LABELS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']
@@ -87,55 +81,35 @@ const MONTH_NAMES = Array.from({ length: 12 }, (_, m) =>
 function MonthTaskChip({ task }: { task: Task }) {
   const { projectById } = useData()
   const { openTask } = useUi()
-  const theme = useTheme()
   const project = projectById(task.projectId)
   const overdue = isOverdue(task.dueAt, task.completedAt)
-  const color = overdue ? theme.palette.error.main : (project?.color ?? theme.palette.text.secondary)
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id })
 
   return (
-    <Chip
+    <div
       ref={setNodeRef}
       {...attributes}
       {...listeners}
-      size="small"
-      label={task.title}
       onClick={(e) => {
         e.stopPropagation()
         openTask(task.id)
       }}
-      icon={
-        project ? (
-          <Box
-            sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: project.color, ml: '6px !important' }}
-          />
-        ) : undefined
-      }
-    sx={{
-      width: '100%',
-      minWidth: 0,
-      maxWidth: '100%',
-      justifyContent: 'flex-start',
-      bgcolor: overdue ? alpha(theme.palette.error.main, 0.12) : alpha(color, 0.12),
-      color: 'text.primary',
-      textDecoration: task.completedAt ? 'line-through' : 'none',
-      opacity: isDragging ? 0.35 : task.completedAt ? 0.6 : 1,
-      height: 22,
-      borderRadius: `${COMPONENT.radiusChip}px`,
-      fontSize: '0.6875rem',
-      cursor: 'grab',
-      touchAction: 'none',
-      boxSizing: 'border-box',
-      '& .MuiChip-label': {
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-        px: 0.75,
-        minWidth: 0,
-        width: '100%',
-      },
-    }}
-  />
+      className={`group flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium truncate cursor-grab active:cursor-grabbing select-none transition-all ${
+        isDragging ? 'opacity-35' : task.completedAt ? 'opacity-60 line-through' : 'opacity-100'
+      } ${
+        overdue
+          ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+          : 'bg-muted/80 text-foreground hover:bg-muted'
+      }`}
+    >
+      {project && (
+        <span
+          className="w-1.5 h-1.5 rounded-full shrink-0"
+          style={{ backgroundColor: project.color }}
+        />
+      )}
+      <span className="truncate">{task.title}</span>
+    </div>
   )
 }
 
@@ -148,79 +122,49 @@ function WeekTaskItem({ task }: { task: Task }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id })
 
   return (
-    <Paper
+    <div
       ref={setNodeRef}
-      variant="outlined"
-      sx={{
-        p: 1.25,
-        borderRadius: `${COMPONENT.radiusButton}px`,
-        cursor: 'pointer',
-        opacity: isDragging ? 0.35 : task.completedAt ? 0.6 : 1,
-        bgcolor: 'background.paper',
-        borderColor: 'divider',
-        transition: `all ${COMPONENT.transitionFast}`,
-        '&:hover': {
-          borderColor: 'primary.main',
-          boxShadow: (t) =>
-            t.palette.mode === 'dark'
-              ? '0 4px 12px -2px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(56, 189, 248, 0.2)'
-              : '0 4px 12px -2px rgba(16, 6, 159, 0.08), 0 0 0 1px rgba(16, 6, 159, 0.12)',
-          transform: 'translateY(-1px)',
-        },
-      }}
       onClick={() => openTask(task.id)}
+      className={`group p-2 rounded-lg border border-border bg-card shadow-xs transition-all hover:border-primary/50 hover:shadow-sm cursor-pointer ${
+        isDragging ? 'opacity-35' : task.completedAt ? 'opacity-60' : 'opacity-100'
+      }`}
     >
-      <Stack direction="row" spacing={0.75} alignItems="flex-start">
-        <Checkbox
-          size="small"
-          checked={Boolean(task.completedAt)}
-          onClick={(e) => e.stopPropagation()}
-          onChange={() => toggleDone(task.id)}
-          sx={{ p: 0, mt: 0.2 }}
-        />
-        <Box sx={{ mt: 0.45 }}>
+      <div className="flex items-start gap-2">
+        <div onClick={(e) => e.stopPropagation()} className="pt-0.5">
+          <Checkbox
+            checked={Boolean(task.completedAt)}
+            onCheckedChange={() => toggleDone(task.id)}
+          />
+        </div>
+        <div className="pt-1">
           <PriorityDot priority={task.priority} />
-        </Box>
-        <Typography
-          variant="body2"
-          sx={{
-            flex: 1,
-            fontSize: '0.8125rem',
-            lineHeight: 1.3,
-            textDecoration: task.completedAt ? 'line-through' : 'none',
-            color: task.completedAt ? 'text.secondary' : 'text.primary',
-            wordBreak: 'break-word',
-          }}
+        </div>
+        <span
+          className={`flex-1 text-xs leading-snug break-words ${
+            task.completedAt ? 'line-through text-muted-foreground' : 'text-foreground'
+          }`}
         >
           {task.title}
-        </Typography>
-        <Box
+        </span>
+        <div
           {...attributes}
           {...listeners}
           onClick={(e) => e.stopPropagation()}
-          sx={{ cursor: 'grab', color: 'text.secondary', display: 'flex', touchAction: 'none' }}
+          className="cursor-grab active:cursor-grabbing text-muted-foreground/60 hover:text-foreground touch-none"
         >
-          <DragIndicatorIcon sx={{ fontSize: 15 }} />
-        </Box>
-      </Stack>
+          <GripVertical className="w-3.5 h-3.5" />
+        </div>
+      </div>
 
-      <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.75, flexWrap: 'wrap', gap: 0.5 }}>
+      <div className="flex items-center gap-1.5 mt-2 flex-wrap">
         <ProjectChip project={project} />
-        {overdue ? (
-          <Chip
-            size="small"
-            color="error"
-            label="Vencida"
-            sx={{
-              height: 18,
-              fontSize: '0.6875rem',
-              borderRadius: `${COMPONENT.radiusChip}px`,
-              '& .MuiChip-label': { px: 0.5 },
-            }}
-          />
-        ) : null}
-      </Stack>
-    </Paper>
+        {overdue && (
+          <Badge variant="destructive" className="h-4 px-1 text-[10px] uppercase font-mono">
+            Vencida
+          </Badge>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -233,220 +177,131 @@ function UnscheduledTaskItem({ task }: { task: Task }) {
 
   const scheduleForToday = (e: React.MouseEvent) => {
     e.stopPropagation()
-    const d = new Date()
-    d.setHours(9, 0, 0, 0)
+    const d = startOfDay(new Date())
     updateTask(task.id, { dueAt: d.toISOString() })
   }
 
   return (
-    <Paper
+    <div
       ref={setNodeRef}
-      variant="outlined"
-      sx={{
-        p: 1.25,
-        borderRadius: `${COMPONENT.radiusButton}px`,
-        cursor: 'pointer',
-        opacity: isDragging ? 0.35 : 1,
-        bgcolor: 'background.paper',
-        borderColor: 'divider',
-        transition: `all ${COMPONENT.transitionFast}`,
-        '&:hover': {
-          borderColor: 'primary.main',
-          bgcolor: (t) =>
-            t.palette.mode === 'dark' ? 'action.hover' : alpha(t.palette.primary.main, 0.03),
-          transform: 'translateY(-1px)',
-        },
-      }}
       onClick={() => openTask(task.id)}
+      className={`group p-2.5 rounded-lg border border-border bg-card shadow-xs transition-all hover:border-primary/50 cursor-pointer ${
+        isDragging ? 'opacity-35' : 'opacity-100'
+      }`}
     >
-      <Stack direction="row" spacing={0.75} alignItems="flex-start">
-        <Box
+      <div className="flex items-start gap-2">
+        <div
           {...attributes}
           {...listeners}
           onClick={(e) => e.stopPropagation()}
-          sx={{ cursor: 'grab', color: 'text.secondary', touchAction: 'none', mt: 0.2 }}
+          className="cursor-grab active:cursor-grabbing text-muted-foreground/60 hover:text-foreground touch-none pt-0.5"
         >
-          <DragIndicatorIcon sx={{ fontSize: 16 }} />
-        </Box>
-        <Box sx={{ mt: 0.45 }}>
+          <GripVertical className="w-3.5 h-3.5" />
+        </div>
+        <div className="pt-1">
           <PriorityDot priority={task.priority} />
-        </Box>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="body2" sx={{ fontWeight: 500, lineHeight: 1.3 }}>
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-medium text-foreground leading-snug break-words">
             {task.title}
-          </Typography>
-          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 0.5 }}>
+          </p>
+          <div className="mt-1.5 flex items-center gap-1.5">
             <ProjectChip project={project} />
-          </Stack>
-        </Box>
-        <Tooltip title="Agendar para hoy">
-          <Button size="small" variant="text" onClick={scheduleForToday} sx={{ fontSize: '0.6875rem', p: 0.5 }}>
+          </div>
+        </div>
+        <SimpleTooltip content="Agendar para hoy">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={scheduleForToday}
+            className="h-6 px-1.5 text-[11px] font-medium text-primary hover:bg-primary/10"
+          >
             Hoy
           </Button>
-        </Tooltip>
-      </Stack>
-    </Paper>
+        </SimpleTooltip>
+      </div>
+    </div>
   )
 }
 
-/** Popover de detalle y añadir del día */
-function DayDetailPopover({
-  anchorEl,
+/** Modal / Popover de detalle y añadir del día */
+function DayDetailModal({
   day,
   tasks,
   onClose,
 }: {
-  anchorEl: HTMLElement
   day: Date
   tasks: Task[]
   onClose: () => void
 }) {
-  const { openTask, toggleDone } = useData() as unknown as {
-    openTask?: (id: string) => void
-    toggleDone: (id: string) => void
-  }
+  const { toggleDone } = useData()
   const { openTask: uiOpenTask } = useUi()
   const label = capitalize(format(day, "EEEE d 'de' MMMM", { locale: LOCALE }))
   const defaultDueAt = useMemo(
-    () => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0).toISOString(),
+    () => startOfDay(day).toISOString(),
     [day],
   )
 
   return (
-    <Popover
-      open
-      anchorEl={anchorEl}
-      onClose={onClose}
-      anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-      transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-    >
-      <Box sx={{ p: 2, width: 340, maxWidth: '90vw' }}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1.5 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-            {label}
-          </Typography>
-          <IconButton size="small" onClick={onClose}>
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </Stack>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+      <div className="relative w-full max-w-sm rounded-xl border border-border bg-card p-4 shadow-xl">
+        <div className="flex items-center justify-between pb-3 border-b border-border mb-3">
+          <h3 className="text-sm font-semibold text-foreground">{label}</h3>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-7 w-7 text-muted-foreground hover:text-foreground"
+            onClick={onClose}
+          >
+            <X className="w-4 h-4" />
+          </Button>
+        </div>
 
         {tasks.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ py: 1.5, textAlign: 'center' }}>
+          <p className="text-xs text-muted-foreground py-4 text-center">
             Sin tareas programadas para este día.
-          </Typography>
+          </p>
         ) : (
-          <Stack spacing={0.75} sx={{ mb: 2, maxHeight: 260, overflowY: 'auto' }}>
+          <div className="space-y-1 mb-4 max-h-56 overflow-y-auto">
             {tasks.map((t) => (
-              <Stack
+              <div
                 key={t.id}
-                direction="row"
-                alignItems="center"
-                spacing={0.75}
                 onClick={() => {
                   uiOpenTask(t.id)
                   onClose()
                 }}
-                sx={{
-                  px: 1,
-                  py: 0.6,
-                  borderRadius: 1,
-                  cursor: 'pointer',
-                  '&:hover': { bgcolor: 'action.hover' },
-                }}
+                className="flex items-center gap-2 p-1.5 rounded-lg hover:bg-muted/70 cursor-pointer text-xs transition-colors"
               >
-                <Checkbox
-                  size="small"
-                  checked={Boolean(t.completedAt)}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={() => toggleDone(t.id)}
-                  sx={{ p: 0.25 }}
-                />
+                <div onClick={(e) => e.stopPropagation()}>
+                  <Checkbox
+                    checked={Boolean(t.completedAt)}
+                    onCheckedChange={() => toggleDone(t.id)}
+                  />
+                </div>
                 <PriorityDot priority={t.priority} />
-                <Typography
-                  variant="body2"
-                  sx={{
-                    flex: 1,
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    textDecoration: t.completedAt ? 'line-through' : 'none',
-                    color: t.completedAt ? 'text.secondary' : 'text.primary',
-                  }}
+                <span
+                  className={`flex-1 truncate ${
+                    t.completedAt ? 'line-through text-muted-foreground' : 'text-foreground'
+                  }`}
                 >
                   {t.title}
-                </Typography>
-              </Stack>
+                </span>
+              </div>
             ))}
-          </Stack>
+          </div>
         )}
 
-        <Divider sx={{ my: 1.5 }} />
-
-        <Typography variant="overline" color="text.secondary" sx={{ display: 'block', mb: 0.75 }}>
-          Añadir tarea para este día
-        </Typography>
-        <QuickAdd
-          defaultDueAt={defaultDueAt}
-          placeholder='Añadir tarea: "Revisar pipeline 9am #fabric !alta"'
-        />
-      </Box>
-    </Popover>
-  )
-}
-
-/** Popover de Mes / Año */
-function MonthYearPopover({
-  anchorEl,
-  cursor,
-  onChange,
-  onClose,
-}: {
-  anchorEl: HTMLElement
-  cursor: Date
-  onChange: (next: Date) => void
-  onClose: () => void
-}) {
-  const year = getYear(cursor)
-  const month = getMonth(cursor)
-
-  return (
-    <Popover
-      open
-      anchorEl={anchorEl}
-      onClose={onClose}
-      anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-      transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-    >
-      <Box sx={{ p: 2, width: 250 }}>
-        <TextField
-          select
-          fullWidth
-          size="small"
-          label="Mes"
-          value={month}
-          onChange={(e) => onChange(setMonth(cursor, Number(e.target.value)))}
-          sx={{ mb: 2 }}
-        >
-          {MONTH_NAMES.map((name, idx) => (
-            <MenuItem key={name} value={idx}>
-              {name}
-            </MenuItem>
-          ))}
-        </TextField>
-        <Stack direction="row" alignItems="center" justifyContent="center" spacing={1}>
-          <IconButton size="small" onClick={() => onChange(setYear(cursor, year - 1))} aria-label="Año anterior">
-            <ChevronLeftIcon fontSize="small" />
-          </IconButton>
-          <Typography sx={{ fontFamily: mono, fontWeight: 600, minWidth: 50, textAlign: 'center' }}>
-            {year}
-          </Typography>
-          <IconButton size="small" onClick={() => onChange(setYear(cursor, year + 1))} aria-label="Año siguiente">
-            <ChevronRightIcon fontSize="small" />
-          </IconButton>
-        </Stack>
-      </Box>
-    </Popover>
+        <div className="pt-2 border-t border-border">
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">
+            Añadir tarea para este día
+          </span>
+          <QuickAdd
+            defaultDueAt={defaultDueAt}
+            placeholder='Añadir: "Revisar pipeline 9am #fabric !alta"'
+          />
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -462,9 +317,8 @@ function MonthDayCell({
   inMonth: boolean
   dayTasks: Task[]
   isLastCol?: boolean
-  onOpenDay: (el: HTMLElement, day: Date) => void
+  onOpenDay: (day: Date) => void
 }) {
-  const theme = useTheme()
   const key = dayKey(day)
   const { setNodeRef, isOver } = useDroppable({ id: 'day:' + key })
   const visibleTasks = dayTasks.slice(0, MAX_VISIBLE_MONTH_TASKS)
@@ -473,102 +327,58 @@ function MonthDayCell({
   const hasOverdue = dayTasks.some((t) => isOverdue(t.dueAt, t.completedAt))
 
   return (
-    <Box
+    <div
       ref={setNodeRef}
       role="button"
       tabIndex={0}
-      onClick={(e) => onOpenDay(e.currentTarget, day)}
+      onClick={() => onOpenDay(day)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
-          onOpenDay(e.currentTarget, day)
+          onOpenDay(day)
         }
       }}
-      sx={{
-        width: '100%',
-        minWidth: 0,
-        minHeight: { xs: 88, sm: 112 },
-        p: { xs: 0.5, sm: 0.75 },
-        borderRight: isLastCol ? 'none' : '1px solid',
-        borderBottom: '1px solid',
-        borderColor: 'divider',
-        boxSizing: 'border-box',
-        overflow: 'hidden',
-        position: 'relative',
-        opacity: inMonth ? 1 : 0.45,
-        bgcolor: isOver
-          ? alpha(theme.palette.primary.main, 0.14)
+      className={`relative flex flex-col gap-1 p-1.5 min-h-[92px] sm:min-h-[112px] border-b border-border transition-colors cursor-pointer select-none overflow-hidden ${
+        isLastCol ? '' : 'border-r'
+      } ${
+        isOver
+          ? 'bg-primary/10'
           : today
-            ? alpha(theme.palette.primary.main, 0.08)
-            : 'transparent',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 0.5,
-        cursor: 'pointer',
-        transition: `background-color ${COMPONENT.transitionFast}`,
-        '&:hover': { bgcolor: isOver ? undefined : theme.palette.action.hover },
-      }}
+            ? 'bg-primary/5 hover:bg-primary/10'
+            : inMonth
+              ? 'hover:bg-muted/40'
+              : 'opacity-40 hover:bg-muted/20'
+      }`}
     >
-      {hasOverdue ? (
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 2,
-            bgcolor: theme.palette.error.main,
-            zIndex: 1,
-          }}
-        />
-      ) : null}
+      {hasOverdue && (
+        <span className="absolute top-0 left-0 right-0 h-0.5 bg-rose-500 z-10" />
+      )}
 
-      <Stack direction="row" alignItems="center" spacing={0.5}>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 22,
-            height: 22,
-            borderRadius: `${COMPONENT.radiusPill}px`,
-            fontFamily: mono,
-            fontVariantNumeric: 'tabular-nums',
-            fontSize: '0.75rem',
-            fontWeight: today ? 700 : 500,
-            color: today ? theme.palette.primary.contrastText : 'text.primary',
-            bgcolor: today ? theme.palette.primary.main : 'transparent',
-          }}
+      <div className="flex items-center gap-1">
+        <span
+          className={`flex items-center justify-center w-5 h-5 rounded-full text-xs font-mono font-medium ${
+            today
+              ? 'bg-primary text-primary-foreground font-bold'
+              : 'text-foreground'
+          }`}
+          style={{ fontFamily: mono }}
         >
           {format(day, 'd')}
-        </Box>
-        {hasOverdue ? (
-          <Tooltip title="Tareas vencidas">
-            <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: theme.palette.error.main }} />
-          </Tooltip>
-        ) : null}
-      </Stack>
+        </span>
+        {hasOverdue && <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />}
+      </div>
 
-      <Stack spacing={0.4} sx={{ width: '100%', minWidth: 0, overflow: 'hidden' }}>
+      <div className="flex flex-col gap-1 w-full overflow-hidden">
         {visibleTasks.map((t) => (
           <MonthTaskChip key={t.id} task={t} />
         ))}
-        {extra > 0 ? (
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{
-              fontFamily: mono,
-              fontVariantNumeric: 'tabular-nums',
-              fontSize: '0.6875rem',
-              pl: 0.5,
-            }}
-          >
+        {extra > 0 && (
+          <span className="text-[10px] text-muted-foreground font-mono pl-1">
             +{extra} más
-          </Typography>
-        ) : null}
-      </Stack>
-    </Box>
+          </span>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -583,132 +393,117 @@ function WeekDayColumn({
   defaultProjectId?: string | null
   onAddCard?: (day: Date, title: string) => void
 }) {
-  const theme = useTheme()
   const key = dayKey(day)
   const { setNodeRef, isOver } = useDroppable({ id: 'day:' + key })
   const today = isToday(day)
-  const hasOverdue = dayTasks.some((t) => isOverdue(t.dueAt, t.completedAt))
-
   const [isAdding, setIsAdding] = useState(false)
 
   return (
-    <Paper
+    <Card
       ref={setNodeRef}
-      variant="outlined"
-      sx={{
-        flex: 1,
-        minWidth: { xs: 200, sm: 150 },
-        display: 'flex',
-        flexDirection: 'column',
-        borderRadius: `${COMPONENT.radiusCard}px`,
-        bgcolor: isOver
-          ? alpha(theme.palette.primary.main, 0.08)
-          : today
-            ? alpha(theme.palette.primary.main, 0.03)
-            : 'transparent',
-        borderColor: today ? 'primary.main' : isOver ? 'primary.main' : 'divider',
-        minHeight: 480,
-      }}
+      className={`flex-1 min-w-[180px] sm:min-w-[150px] flex flex-col rounded-xl min-h-[480px] transition-colors ${
+        today
+          ? 'border-primary ring-1 ring-primary/30 bg-primary/2'
+          : isOver
+            ? 'border-primary bg-primary/5'
+            : 'border-border'
+      }`}
     >
       {/* Cabecera del día */}
-      <Box
-        sx={{
-          p: 1.25,
-          borderBottom: '1px solid',
-          borderColor: 'divider',
-          textAlign: 'center',
-          bgcolor: today ? alpha(theme.palette.primary.main, 0.1) : 'transparent',
-        }}
+      <div
+        className={`p-2.5 border-b border-border text-center ${
+          today ? 'bg-primary/10' : ''
+        }`}
       >
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textTransform: 'uppercase' }}>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground block">
           {format(day, 'EEE', { locale: LOCALE })}
-        </Typography>
-        <Typography
-          variant="h6"
-          sx={{
-            fontFamily: mono,
-            fontVariantNumeric: 'tabular-nums',
-            fontWeight: today ? 700 : 600,
-            color: today ? 'primary.main' : 'text.primary',
-          }}
+        </span>
+        <span
+          className={`text-lg font-bold font-mono ${
+            today ? 'text-primary' : 'text-foreground'
+          }`}
+          style={{ fontFamily: mono }}
         >
           {format(day, 'd')}
-        </Typography>
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ fontFamily: mono, fontVariantNumeric: 'tabular-nums' }}
-        >
+        </span>
+        <span className="block text-[11px] text-muted-foreground font-mono">
           {dayTasks.length} {dayTasks.length === 1 ? 'tarea' : 'tareas'}
-        </Typography>
-      </Box>
+        </span>
+      </div>
 
-      {/* Lista de tareas del día */}
-      <Stack spacing={1} sx={{ p: 1, flex: 1, minHeight: 120, overflowY: 'auto' }}>
+      {/* Lista de tareas */}
+      <div className="flex-1 p-2 space-y-2 overflow-y-auto">
         {dayTasks.map((t) => (
           <WeekTaskItem key={t.id} task={t} />
         ))}
 
-        {dayTasks.length === 0 && !isAdding ? (
-          <Box sx={{ flex: 1, display: 'grid', placeItems: 'center', py: 4 }}>
-            <Typography variant="caption" color="text.secondary" sx={{ opacity: 0.6 }}>
-              Sin tareas
-            </Typography>
-          </Box>
-        ) : null}
+        {dayTasks.length === 0 && !isAdding && (
+          <div className="flex items-center justify-center py-8 text-xs text-muted-foreground/60">
+            Sin tareas
+          </div>
+        )}
 
-        {/* Añadir inline con clasificación completa */}
         {isAdding ? (
-          <Box sx={{ mt: 1 }}>
+          <div className="mt-2">
             <QuickAdd
               autoFocus
               defaultProjectId={defaultProjectId}
-              defaultDueAt={new Date(
-                day.getFullYear(),
-                day.getMonth(),
-                day.getDate(),
-                9,
-                0,
-              ).toISOString()}
+              defaultDueAt={startOfDay(day).toISOString()}
               placeholder="Nueva tarea para este día..."
               onCreated={() => setIsAdding(false)}
               onCancel={() => setIsAdding(false)}
             />
-          </Box>
+          </div>
         ) : (
           <Button
-            size="small"
-            startIcon={<AddIcon fontSize="small" />}
+            size="sm"
+            variant="ghost"
             onClick={() => setIsAdding(true)}
-            sx={{ mt: 'auto', color: 'text.secondary', justifyContent: 'flex-start' }}
+            className="w-full justify-start text-xs text-muted-foreground hover:text-foreground h-8 gap-1.5"
           >
+            <Plus className="w-3.5 h-3.5" />
             Añadir
           </Button>
         )}
-      </Stack>
-    </Paper>
+      </div>
+    </Card>
   )
 }
 
 export function Calendar() {
-  const { tasks, projects, updateTask, addTask } = useData()
+  const { tasks, projects, updateTask } = useData()
   const [cursor, setCursor] = useState(() => new Date())
   const [viewMode, setViewMode] = useState<ViewMode>('month')
-  const [dayPopover, setDayPopover] = useState<{ anchorEl: HTMLElement; day: Date } | null>(null)
-  const [monthAnchorEl, setMonthAnchorEl] = useState<HTMLElement | null>(null)
+  const [selectedDayModal, setSelectedDayModal] = useState<Date | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
 
   // Filtros
   const [projectFilter, setProjectFilter] = useState('')
   const [showDone, setShowDone] = useState(false)
   const [unscheduledDrawerOpen, setUnscheduledDrawerOpen] = useState(false)
+  const [unscheduledDrawerPresent, setUnscheduledDrawerPresent] = useState(false)
+  const unscheduledDrawerRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (unscheduledDrawerRef.current) unscheduledDrawerRef.current.inert = !unscheduledDrawerOpen
+  }, [unscheduledDrawerOpen])
+  useEffect(() => {
+    if (unscheduledDrawerOpen) {
+      setUnscheduledDrawerPresent(true)
+      return
+    }
+    if (!unscheduledDrawerPresent) return
+    // A fallback for interrupted or disabled transitions, which may not emit transitionend.
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const timer = window.setTimeout(() => setUnscheduledDrawerPresent(false), reduced ? 170 : 330)
+    return () => window.clearTimeout(timer)
+  }, [unscheduledDrawerOpen, unscheduledDrawerPresent])
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor),
   )
 
-  // Atajos de teclado para el calendario (T: Hoy, M: Mes, W: Semana, A: Agenda)
+  // Atajos de teclado (T: Hoy, M: Mes, W: Semana, A: Agenda)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = document.activeElement as HTMLElement | null
@@ -779,13 +574,13 @@ export function Calendar() {
     return result
   }, [cursor])
 
-  // Días para la vista semanal (7 días de la semana actual)
+  // Días para la vista semanal (7 días)
   const weekDays = useMemo(() => {
     const start = startOfWeek(cursor, { weekStartsOn: 1 })
     return Array.from({ length: 7 }, (_, i) => addDays(start, i))
   }, [cursor])
 
-  // Tareas para la vista Agenda (orden cronológico)
+  // Agenda
   const agendaDays = useMemo(() => {
     const dates = new Set<string>()
     for (const t of calendarTasks) {
@@ -799,7 +594,6 @@ export function Calendar() {
     }))
   }, [calendarTasks, tasksByDay])
 
-  // Etiqueta de fecha superior según vista
   const dateHeading = useMemo(() => {
     if (viewMode === 'month') {
       return capitalize(format(cursor, 'MMMM yyyy', { locale: LOCALE }))
@@ -828,7 +622,6 @@ export function Calendar() {
     else setCursor((c) => addMonths(c, 1))
   }
 
-  // Drag and Drop entre días o desde el panel sin fecha
   const onDragStart = (e: DragStartEvent) => setActiveId(String(e.active.id))
 
   const onDragEnd = (e: DragEndEvent) => {
@@ -846,16 +639,6 @@ export function Calendar() {
     updateTask(task.id, { dueAt: targetDate.toISOString() })
   }
 
-  const handleAddCardToDay = (day: Date, title: string) => {
-    const dueAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0).toISOString()
-    addTask({
-      title,
-      dueAt,
-      projectId: projectFilter || null,
-      status: 'todo',
-    })
-  }
-
   const activeTask = activeId ? tasks.find((t) => t.id === activeId) : null
 
   return (
@@ -866,199 +649,157 @@ export function Calendar() {
       onDragEnd={onDragEnd}
       onDragCancel={() => setActiveId(null)}
     >
-      <Stack spacing={2}>
-        {/* Barra superior de Controles y Selector de Vistas estilo Notion Calendar */}
-        <Paper variant="outlined" sx={{ p: 1.5, borderRadius: `${COMPONENT.radiusCard}px` }}>
-          <Stack
-            direction={{ xs: 'column', md: 'row' }}
-            spacing={1.5}
-            alignItems={{ md: 'center' }}
-            justifyContent="space-between"
-          >
-            {/* Navegación y Título de Fecha */}
-            <Stack direction="row" alignItems="center" spacing={1}>
-              <Stack
-                direction="row"
-                alignItems="center"
-                spacing={0.5}
-                onClick={(e) => setMonthAnchorEl(e.currentTarget)}
-                sx={{
-                  cursor: 'pointer',
-                  borderRadius: `${COMPONENT.radiusChip}px`,
-                  px: 1,
-                  py: 0.5,
-                  '&:hover': { bgcolor: 'action.hover' },
-                }}
-              >
-                <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                  {dateHeading}
-                </Typography>
-                <ExpandMoreIcon fontSize="small" sx={{ color: 'text.secondary' }} />
-              </Stack>
+      <div className="space-y-4">
+        {/* Barra superior estilo Notion Calendar */}
+        <Card className="p-3">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            {/* Navegación y título */}
+            <div className="flex items-center gap-2">
+              <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground">
+                {dateHeading}
+              </h2>
 
-              <Tooltip title="Hoy (T)">
+              <SimpleTooltip content="Hoy (T)">
                 <Button
-                  size="small"
-                  variant="outlined"
+                  size="sm"
+                  variant="outline"
                   onClick={() => setCursor(new Date())}
-                  sx={{ borderRadius: `${COMPONENT.radiusButton}px`, px: 1.5, textTransform: 'none', fontWeight: 600 }}
+                  className="h-8 px-2.5 text-xs font-semibold"
                 >
                   Hoy
                 </Button>
-              </Tooltip>
+              </SimpleTooltip>
 
-              <Tooltip title="Anterior">
-                <IconButton size="small" onClick={handlePrev} aria-label="Anterior">
-                  <ChevronLeftIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-
-              <Tooltip title="Siguiente">
-                <IconButton size="small" onClick={handleNext} aria-label="Siguiente">
-                  <ChevronRightIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            </Stack>
-
-            {/* Selector de Vistas: Mes | Semana | Agenda */}
-            <Stack direction="row" spacing={1.5} alignItems="center" sx={{ flexWrap: 'wrap', gap: 1 }}>
-              <ToggleButtonGroup
-                size="small"
-                exclusive
-                value={viewMode}
-                onChange={(_, v) => v && setViewMode(v as ViewMode)}
-                sx={{ borderRadius: `${COMPONENT.radiusButton}px` }}
-              >
-                <ToggleButton value="month" sx={{ px: 1.5 }}>
-                  <CalendarMonthIcon fontSize="small" sx={{ mr: 0.5 }} />
-                  Mes
-                </ToggleButton>
-                <ToggleButton value="week" sx={{ px: 1.5 }}>
-                  <CalendarViewWeekIcon fontSize="small" sx={{ mr: 0.5 }} />
-                  Semana
-                </ToggleButton>
-                <ToggleButton value="agenda" sx={{ px: 1.5 }}>
-                  <FormatListBulletedIcon fontSize="small" sx={{ mr: 0.5 }} />
-                  Agenda
-                </ToggleButton>
-              </ToggleButtonGroup>
-
-              {/* Filtro por Proyecto */}
-              <TextField
-                select
-                size="small"
-                value={projectFilter}
-                onChange={(e) => setProjectFilter(e.target.value)}
-                sx={{ minWidth: 160 }}
-                slotProps={{
-                  select: { displayEmpty: true },
-                }}
-              >
-                <MenuItem value="">Todos los proyectos</MenuItem>
-                {projects.map((p) => (
-                  <MenuItem key={p.id} value={p.id}>
-                    <Box
-                      component="span"
-                      sx={{
-                        width: 8,
-                        height: 8,
-                        borderRadius: `${COMPONENT.radiusChip}px`,
-                        bgcolor: p.color,
-                        display: 'inline-block',
-                        mr: 1,
-                      }}
-                    />
-                    {p.name}
-                  </MenuItem>
-                ))}
-              </TextField>
-
-              {/* Ver completadas */}
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    size="small"
-                    checked={showDone}
-                    onChange={(e) => setShowDone(e.target.checked)}
-                  />
-                }
-                label={<Typography variant="body2">Completadas</Typography>}
-                sx={{ m: 0 }}
-              />
-
-              {/* Botón Bandeja Sin Programar */}
-              <Tooltip title="Ver tareas sin fecha">
-                <Button
-                  size="small"
-                  variant={unscheduledDrawerOpen ? 'contained' : 'outlined'}
-                  color={unscheduledDrawerOpen ? 'primary' : 'inherit'}
-                  startIcon={<InboxIcon fontSize="small" />}
-                  onClick={() => setUnscheduledDrawerOpen((v) => !v)}
-                  sx={{ borderRadius: `${COMPONENT.radiusButton}px`, whiteSpace: 'nowrap' }}
-                >
-                  Sin fecha (
-                  <Box component="span" sx={{ fontFamily: mono, fontVariantNumeric: 'tabular-nums' }}>
-                    {unscheduledTasks.length}
-                  </Box>
-                  )
-                </Button>
-              </Tooltip>
-            </Stack>
-          </Stack>
-        </Paper>
-
-        {/* 1. VISTA MES (Grid unificado e inmune a distorsión) */}
-        {viewMode === 'month' && (
-          <Card
-            elevation={0}
-            sx={{
-              p: 0,
-              borderRadius: `${COMPONENT.radiusCard}px`,
-              border: '1px solid',
-              borderColor: 'divider',
-              overflow: 'hidden',
-            }}
-          >
-            <Box sx={{ overflowX: 'auto', width: '100%' }}>
-              <Box
-                sx={{
-                  minWidth: 720,
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
-                  width: '100%',
-                }}
-              >
-                {/* Cabecera de días de la semana (Fila 1 del grid único) */}
-                {WEEKDAY_LABELS.map((label, idx) => (
-                  <Box
-                    key={label}
-                    sx={{
-                      textAlign: 'center',
-                      py: 1.25,
-                      px: 0.5,
-                      borderBottom: '1px solid',
-                      borderRight: idx < 6 ? '1px solid' : 'none',
-                      borderColor: 'divider',
-                      bgcolor: (t) =>
-                        t.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.02)' : 'rgba(15, 23, 42, 0.02)',
-                    }}
+              <div className="flex items-center gap-0.5">
+                <SimpleTooltip content="Anterior">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={handlePrev}
+                    className="h-8 w-8 text-muted-foreground hover:text-foreground"
                   >
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ fontFamily: mono, fontWeight: 600, letterSpacing: '0.04em' }}
-                    >
-                      <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>
-                        {label}
-                      </Box>
-                      <Box component="span" sx={{ display: { xs: 'inline', md: 'none' } }}>
-                        {WEEKDAY_SHORT[idx]}
-                      </Box>
-                    </Typography>
-                  </Box>
+                    <ChevronLeft className="w-4 h-4" />
+                  </Button>
+                </SimpleTooltip>
+                <SimpleTooltip content="Siguiente">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={handleNext}
+                    className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </Button>
+                </SimpleTooltip>
+              </div>
+            </div>
+
+            {/* Selectores y filtros */}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Selector de vistas */}
+              <div className="inline-flex rounded-lg border border-border bg-muted/40 p-1">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('month')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
+                    viewMode === 'month'
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <CalendarIcon className="w-3.5 h-3.5" />
+                  Mes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('week')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
+                    viewMode === 'week'
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <CalendarDays className="w-3.5 h-3.5" />
+                  Semana
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('agenda')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
+                    viewMode === 'agenda'
+                      ? 'bg-background text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <List className="w-3.5 h-3.5" />
+                  Agenda
+                </button>
+              </div>
+
+              {/* Filtro por proyecto */}
+              <Select
+                value={projectFilter || '__all__'}
+                onValueChange={(v) => setProjectFilter(v === '__all__' ? '' : v)}
+              >
+                <SelectTrigger aria-label="Filtrar por proyecto" className="h-8 w-auto min-w-[150px] rounded-lg text-xs font-medium">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all__" className="text-xs">
+                    Todos los proyectos
+                  </SelectItem>
+                  {projects.map((p) => (
+                    <SelectItem key={p.id} value={p.id} className="text-xs">
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Mostrar completadas */}
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer select-none">
+                <Checkbox
+                  checked={showDone}
+                  onCheckedChange={(c) => setShowDone(Boolean(c))}
+                />
+                <span>Completadas</span>
+              </label>
+
+              {/* Tareas sin fecha */}
+              <Button
+                size="sm"
+                variant={unscheduledDrawerOpen ? 'default' : 'outline'}
+                onClick={() => setUnscheduledDrawerOpen((v) => !v)}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <Inbox className="w-3.5 h-3.5" />
+                <span>Sin fecha ({unscheduledTasks.length})</span>
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        {/* 1. VISTA MES */}
+        {viewMode === 'month' && (
+          <Card className="p-0 overflow-hidden border border-border">
+            <div className="overflow-x-auto w-full">
+              <div className="min-w-[680px] grid grid-cols-7 w-full border-collapse">
+                {WEEKDAY_LABELS.map((label, idx) => (
+                  <div
+                    key={label}
+                    className={`py-2 px-1 text-center border-b border-border bg-muted/30 ${
+                      idx < 6 ? 'border-r' : ''
+                    }`}
+                  >
+                    <span className="text-xs font-mono font-semibold text-muted-foreground tracking-wider uppercase hidden md:inline">
+                      {label}
+                    </span>
+                    <span className="text-xs font-mono font-semibold text-muted-foreground tracking-wider uppercase md:hidden">
+                      {WEEKDAY_SHORT[idx]}
+                    </span>
+                  </div>
                 ))}
 
-                {/* Cuadrícula de celdas (Filas subsecuentes del grid único) */}
                 {monthDays.map((day, cellIndex) => {
                   const key = dayKey(day)
                   const dayTasks = tasksByDay.get(key) ?? []
@@ -1072,25 +813,18 @@ export function Calendar() {
                       inMonth={inMonth}
                       dayTasks={dayTasks}
                       isLastCol={colIndex === 6}
-                      onOpenDay={(el, d) => setDayPopover({ anchorEl: el, day: d })}
+                      onOpenDay={(d) => setSelectedDayModal(d)}
                     />
                   )
                 })}
-              </Box>
-            </Box>
+              </div>
+            </div>
           </Card>
         )}
 
         {/* 2. VISTA SEMANA */}
         {viewMode === 'week' && (
-          <Box
-            sx={{
-              display: 'flex',
-              gap: 1.5,
-              overflowX: 'auto',
-              pb: 1,
-            }}
-          >
+          <div className="flex gap-3 overflow-x-auto pb-2">
             {weekDays.map((day) => {
               const key = dayKey(day)
               const dayTasks = tasksByDay.get(key) ?? []
@@ -1101,74 +835,64 @@ export function Calendar() {
                   day={day}
                   dayTasks={dayTasks}
                   defaultProjectId={projectFilter || null}
-                  onAddCard={handleAddCardToDay}
                 />
               )
             })}
-          </Box>
+          </div>
         )}
 
         {/* 3. VISTA AGENDA */}
         {viewMode === 'agenda' && (
-          <Card sx={{ p: { xs: 1.5, sm: 2.5 }, borderRadius: `${COMPONENT.radiusCard}px` }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 2 }}>
+          <Card className="p-4 sm:p-6">
+            <h3 className="text-sm font-semibold text-foreground mb-4">
               Próximos compromisos programados
-            </Typography>
+            </h3>
 
             {agendaDays.length === 0 ? (
-              <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
+              <p className="text-xs text-muted-foreground py-8 text-center">
                 No hay tareas programadas con los filtros actuales.
-              </Typography>
+              </p>
             ) : (
-              <Stack spacing={2.5}>
+              <div className="space-y-6">
                 {agendaDays.map(({ key, date, tasks: dTasks }) => {
                   const today = isToday(date)
 
                   return (
-                    <Box key={key}>
-                      <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1, flexWrap: 'wrap', gap: 1 }}>
-                        <Box
-                          sx={{
-                            width: 26,
-                            height: 26,
-                            borderRadius: '50%',
-                            display: 'grid',
-                            placeItems: 'center',
-                            bgcolor: today ? 'primary.main' : 'action.hover',
-                            color: today ? '#fff' : 'text.primary',
-                            fontFamily: mono,
-                            fontVariantNumeric: 'tabular-nums',
-                            fontWeight: 700,
-                            fontSize: '0.8125rem',
-                          }}
+                    <div key={key} className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-mono font-bold ${
+                            today
+                              ? 'bg-primary text-primary-foreground'
+                              : 'bg-muted text-foreground'
+                          }`}
+                          style={{ fontFamily: mono }}
                         >
                           {format(date, 'd')}
-                        </Box>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                        </span>
+                        <span className="text-xs font-semibold text-foreground">
                           {capitalize(format(date, "EEEE, d 'de' MMMM", { locale: LOCALE }))}
-                        </Typography>
-                        {today ? (
-                          <Chip size="small" label="Hoy" color="primary" sx={{ height: 20, fontSize: '0.6875rem' }} />
-                        ) : null}
-                        <Box sx={{ flex: 1 }} />
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ fontFamily: mono, fontVariantNumeric: 'tabular-nums' }}
-                        >
+                        </span>
+                        {today && (
+                          <Badge variant="default" className="text-[10px] h-4 px-1.5">
+                            Hoy
+                          </Badge>
+                        )}
+                        <span className="flex-1" />
+                        <span className="text-[11px] font-mono text-muted-foreground">
                           {dTasks.length} {dTasks.length === 1 ? 'tarea' : 'tareas'}
-                        </Typography>
-                      </Stack>
+                        </span>
+                      </div>
 
-                      <Stack spacing={0.75} sx={{ pl: { xs: 1, sm: 3.5 } }}>
+                      <div className="space-y-1.5 pl-8">
                         {dTasks.map((t) => (
                           <WeekTaskItem key={t.id} task={t} />
                         ))}
-                      </Stack>
-                    </Box>
+                      </div>
+                    </div>
                   )
                 })}
-              </Stack>
+              </div>
             )}
           </Card>
         )}
@@ -1176,72 +900,71 @@ export function Calendar() {
         {/* Overlay para Drag & Drop */}
         <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.2, 0, 0, 1)' }}>
           {activeTask ? (
-            <Chip
-              size="small"
-              label={activeTask.title}
-              sx={{
-                bgcolor: (t) => alpha(t.palette.primary.main, 0.22),
-                color: 'text.primary',
-                boxShadow: 4,
-                cursor: 'grabbing',
-              }}
-            />
+            <div className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium shadow-2xl cursor-grabbing">
+              {activeTask.title}
+            </div>
           ) : null}
         </DragOverlay>
 
-        {/* Drawer lateral de Tareas Sin Programar estilo Notion Calendar / Cron */}
-        <Drawer
-          anchor="right"
-          open={unscheduledDrawerOpen}
-          onClose={() => setUnscheduledDrawerOpen(false)}
-        >
-          <Box sx={{ width: 340, p: 2, display: 'flex', flexDirection: 'column', height: '100%' }}>
-            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
-              <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                Sin fecha ({unscheduledTasks.length})
-              </Typography>
-              <IconButton size="small" onClick={() => setUnscheduledDrawerOpen(false)}>
-                <CloseIcon fontSize="small" />
-              </IconButton>
-            </Stack>
+        {/* Panel lateral deslizable de tareas sin fecha */}
+        {(unscheduledDrawerOpen || unscheduledDrawerPresent) && (
+          <div
+            ref={unscheduledDrawerRef}
+            aria-hidden={!unscheduledDrawerOpen}
+            data-open={unscheduledDrawerOpen}
+            className="unscheduled-drawer fixed inset-0 z-50 flex justify-end"
+            onTransitionEnd={(event) => {
+              if (!unscheduledDrawerOpen && event.target === event.currentTarget &&
+                  event.propertyName === 'visibility') {
+                setUnscheduledDrawerPresent(false)
+              }
+            }}
+          >
+            <div className="unscheduled-drawer-backdrop absolute inset-0 bg-black/40 backdrop-blur-xs" />
+            <div className="unscheduled-drawer-panel relative w-full max-w-sm h-full bg-card border-l border-border p-4 shadow-2xl flex flex-col">
+              <div className="flex items-center justify-between pb-3 border-b border-border mb-3">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Sin fecha ({unscheduledTasks.length})
+                </h3>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                  aria-label="Cerrar tareas sin fecha"
+                  onClick={() => setUnscheduledDrawerOpen(false)}
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
 
-            <Typography variant="caption" color="text.secondary" sx={{ mb: 2 }}>
-              Arrastra cualquier tarea a un día del calendario para programarla, o haz clic en "Hoy".
-            </Typography>
+              <p className="text-xs text-muted-foreground mb-3">
+                Arrastra cualquier tarea a un día del calendario para programarla, o haz clic en "Hoy".
+              </p>
 
-            <Stack spacing={1} sx={{ flex: 1, overflowY: 'auto' }}>
-              {unscheduledTasks.map((t) => (
-                <UnscheduledTaskItem key={t.id} task={t} />
-              ))}
-              {unscheduledTasks.length === 0 ? (
-                <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
-                  ¡Genial! Todas tus tareas tienen fecha asignada.
-                </Typography>
-              ) : null}
-            </Stack>
-          </Box>
-        </Drawer>
+              <div className="flex-1 overflow-y-auto space-y-2">
+                {unscheduledTasks.map((t) => (
+                  <UnscheduledTaskItem key={t.id} task={t} />
+                ))}
+                {unscheduledTasks.length === 0 && (
+                  <p className="text-xs text-muted-foreground py-8 text-center">
+                    ¡Genial! Todas tus tareas tienen fecha asignada.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
-        {/* Popover de Detalle del Día en Vista Mes */}
-        {dayPopover ? (
-          <DayDetailPopover
-            anchorEl={dayPopover.anchorEl}
-            day={dayPopover.day}
-            tasks={tasksByDay.get(dayKey(dayPopover.day)) ?? []}
-            onClose={() => setDayPopover(null)}
+        {/* Modal de detalle del día */}
+        {selectedDayModal && (
+          <DayDetailModal
+            day={selectedDayModal}
+            tasks={tasksByDay.get(dayKey(selectedDayModal)) ?? []}
+            onClose={() => setSelectedDayModal(null)}
           />
-        ) : null}
-
-        {/* Popover de Mes / Año */}
-        {monthAnchorEl ? (
-          <MonthYearPopover
-            anchorEl={monthAnchorEl}
-            cursor={cursor}
-            onChange={setCursor}
-            onClose={() => setMonthAnchorEl(null)}
-          />
-        ) : null}
-      </Stack>
+        )}
+      </div>
     </DndContext>
   )
 }
+export default Calendar

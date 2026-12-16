@@ -1,34 +1,34 @@
 import { useMemo, useRef, useState } from 'react'
-import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
-import Chip from '@mui/material/Chip'
-import Collapse from '@mui/material/Collapse'
-import Divider from '@mui/material/Divider'
-import IconButton from '@mui/material/IconButton'
-import InputAdornment from '@mui/material/InputAdornment'
-import ListItemIcon from '@mui/material/ListItemIcon'
-import ListItemText from '@mui/material/ListItemText'
-import Menu from '@mui/material/Menu'
-import MenuItem from '@mui/material/MenuItem'
-import Paper from '@mui/material/Paper'
-import TextField from '@mui/material/TextField'
-import Tooltip from '@mui/material/Tooltip'
-import { alpha, useTheme } from '@mui/material/styles'
-import { Stack, Typography } from '@/components/ui'
-import AddTaskIcon from '@mui/icons-material/AddTask'
-import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined'
-import CheckIcon from '@mui/icons-material/Check'
-import CloseIcon from '@mui/icons-material/Close'
-import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
-import FlagIcon from '@mui/icons-material/Flag'
-import FolderOffOutlinedIcon from '@mui/icons-material/FolderOffOutlined'
-import FolderOutlinedIcon from '@mui/icons-material/FolderOutlined'
-import { addDays, format } from 'date-fns'
+import {
+  Calendar,
+  Check,
+  CheckSquare,
+  FileText,
+  Flag,
+  Folder,
+  FolderMinus,
+  X,
+} from 'lucide-react'
+import { addDays, format, startOfDay } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { Kbd } from '@/components/ui/bits'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Separator } from '@/components/ui/separator'
+import { Textarea } from '@/components/ui/textarea'
+import { SimpleTooltip } from '@/components/ui/tooltip'
 import { useData } from '@/hooks'
+import { cn } from '@/lib/utils'
 import { dueLabel, parseCapture } from '@/utils/dates'
-import { PRIORITY_COLOR, PRIORITY_TEXT_COLOR } from '@/theme'
+import { PRIORITY_COLOR } from '@/theme'
 import { PRIORITIES, PRIORITY_LABEL, type Priority, type TaskStatus } from '@/types'
 
 interface Props {
@@ -52,8 +52,6 @@ export function QuickAdd({
   onCreated,
   onCancel,
 }: Props) {
-  const theme = useTheme()
-  const mode = theme.palette.mode === 'dark' ? 'dark' : 'light'
   const { addTask, projects } = useData()
   const [value, setValue] = useState('')
   const [notes, setNotes] = useState('')
@@ -63,11 +61,6 @@ export function QuickAdd({
   const [manualProjectId, setManualProjectId] = useState<string | null | undefined>(undefined)
   const [manualPriority, setManualPriority] = useState<Priority | undefined>(undefined)
   const [manualDueAt, setManualDueAt] = useState<string | null | undefined>(undefined)
-
-  // Anclas de menús desplegables
-  const [projAnchor, setProjAnchor] = useState<HTMLElement | null>(null)
-  const [prioAnchor, setPrioAnchor] = useState<HTMLElement | null>(null)
-  const [dateAnchor, setDateAnchor] = useState<HTMLElement | null>(null)
 
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -138,461 +131,348 @@ export function QuickAdd({
   }
 
   return (
-    <Paper
-      variant="outlined"
-      sx={{
-        p: 1.5,
-        borderRadius: 2,
-        bgcolor: 'background.paper',
-        border: '1px solid',
-        borderColor: (t) => alpha(t.palette.divider, 0.9),
-        boxShadow: (t) =>
-          `0 1px 4px ${alpha(t.palette.common.black, t.palette.mode === 'dark' ? 0.3 : 0.04)}`,
-        transition: 'border-color 150ms ease, box-shadow 150ms ease',
-        '&:focus-within': {
-          borderColor: 'primary.main',
-          boxShadow: (t) =>
-            `0 0 0 1px ${t.palette.primary.main}, 0 2px 8px ${alpha(t.palette.primary.main, 0.12)}`,
-        },
-      }}
-    >
+    <Card className="p-3 sm:p-3.5 rounded-xl border border-border bg-card shadow-sm transition-all focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/20">
       {/* Input principal de título */}
-      <TextField
-        inputRef={inputRef}
-        fullWidth
-        autoFocus={autoFocus}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault()
-            submit()
-          }
-          if (e.key === 'Escape') {
-            setValue('')
-            setNotes('')
-            setShowNotes(false)
-            onCancel?.()
-          }
-        }}
-        variant="standard"
-        slotProps={{
-          input: {
-            disableUnderline: true,
-            startAdornment: (
-              <InputAdornment position="start" sx={{ mr: 1, color: 'primary.main' }}>
-                <AddTaskIcon fontSize="small" />
-              </InputAdornment>
-            ),
-            endAdornment: value ? undefined : (
-              <InputAdornment position="end">
-                <Kbd>N</Kbd>
-              </InputAdornment>
-            ),
-            sx: {
-              fontSize: '0.9375rem',
-              fontWeight: 500,
-              py: 0.5,
-            },
-          },
-        }}
-      />
-
-      {/* Campo opcional de notas / descripción */}
-      <Collapse in={showNotes || Boolean(notes)}>
-        <TextField
-          fullWidth
-          multiline
-          minRows={2}
-          maxRows={4}
-          variant="standard"
-          placeholder="Añadir notas o descripción adicional (opcional)..."
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          slotProps={{
-            input: {
-              disableUnderline: true,
-              sx: {
-                fontSize: '0.8125rem',
-                color: 'text.secondary',
-                py: 0.75,
-                px: 1,
-                bgcolor: (t) => alpha(t.palette.action.hover, 0.05),
-                borderRadius: 1,
-                mt: 0.75,
-              },
-            },
-          }}
-        />
-      </Collapse>
-
-      <Divider sx={{ my: 1.25, opacity: 0.6 }} />
-
-      {/* Barra de herramientas para clasificar con 1 clic */}
-      <Stack
-        direction="row"
-        spacing={0.75}
-        alignItems="center"
-        flexWrap="wrap"
-        useFlexGap
-      >
-        {/* Selector de Proyecto */}
-        <Chip
-          size="small"
-          variant="outlined"
-          icon={
-            effectiveProject ? (
-              <Box
-                sx={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  bgcolor: effectiveProject.color,
-                  ml: 1,
-                }}
-              />
-            ) : (
-              <FolderOutlinedIcon sx={{ fontSize: '15px !important' }} />
-            )
-          }
-          label={effectiveProject ? effectiveProject.name : 'Sin proyecto'}
-          onClick={(e) => setProjAnchor(e.currentTarget)}
-          onDelete={effectiveProject ? () => setManualProjectId(null) : undefined}
-          deleteIcon={<CloseIcon sx={{ fontSize: '14px !important' }} />}
-          sx={{
-            cursor: 'pointer',
-            fontWeight: effectiveProject ? 600 : 400,
-            borderColor: effectiveProject ? alpha(effectiveProject.color, 0.4) : 'divider',
-            bgcolor: effectiveProject ? alpha(effectiveProject.color, 0.08) : undefined,
-            '&:hover': {
-              bgcolor: effectiveProject ? alpha(effectiveProject.color, 0.15) : 'action.hover',
-            },
-          }}
-        />
-
-        {/* Indicador sutil de proyecto no encontrado si se usó @hint sin coincidencia */}
-        {parsed?.projectHint && !matchedProject && manualProjectId === undefined && (
-          <Tooltip title={`No existe el proyecto "@${parsed.projectHint}". Se mantiene en el texto y no se creará un proyecto nuevo.`}>
-            <Chip
-              size="small"
-              variant="outlined"
-              color="warning"
-              label={`@${parsed.projectHint} (no encontrado)`}
-              onClick={(e) => setProjAnchor(e.currentTarget)}
-              sx={{
-                cursor: 'pointer',
-                fontSize: '0.75rem',
-                fontWeight: 500,
-                borderColor: (t) => alpha(t.palette.warning.main, 0.4),
-                bgcolor: (t) => alpha(t.palette.warning.main, 0.08),
-                color: 'warning.main',
-                '&:hover': {
-                  bgcolor: (t) => alpha(t.palette.warning.main, 0.16),
-                },
-              }}
-            />
-          </Tooltip>
-        )}
-
-        {/* Selector de Criticidad / Prioridad */}
-        <Chip
-          size="small"
-          variant="outlined"
-          icon={
-            <FlagIcon
-              sx={{
-                fontSize: '15px !important',
-                color: `${PRIORITY_COLOR[effectivePriority]} !important`,
-              }}
-            />
-          }
-          label={PRIORITY_LABEL[effectivePriority]}
-          onClick={(e) => setPrioAnchor(e.currentTarget)}
-          sx={{
-            cursor: 'pointer',
-            fontWeight: 600,
-            color: PRIORITY_TEXT_COLOR[mode][effectivePriority],
-            borderColor: alpha(PRIORITY_COLOR[effectivePriority], 0.4),
-            bgcolor: alpha(PRIORITY_COLOR[effectivePriority], 0.08),
-            '&:hover': {
-              bgcolor: alpha(PRIORITY_COLOR[effectivePriority], 0.16),
-            },
-          }}
-        />
-
-        {/* Selector de Fecha */}
-        <Chip
-          size="small"
-          variant="outlined"
-          icon={<CalendarTodayOutlinedIcon sx={{ fontSize: '14px !important' }} />}
-          label={effectiveDueAt ? dueLabel(effectiveDueAt) : 'Sin fecha'}
-          onClick={(e) => setDateAnchor(e.currentTarget)}
-          onDelete={effectiveDueAt ? () => setManualDueAt(null) : undefined}
-          deleteIcon={<CloseIcon sx={{ fontSize: '14px !important' }} />}
-          sx={{
-            cursor: 'pointer',
-            fontWeight: effectiveDueAt ? 600 : 400,
-            borderColor: effectiveDueAt ? 'primary.light' : 'divider',
-            bgcolor: effectiveDueAt ? (t) => alpha(t.palette.primary.main, 0.08) : undefined,
-            color: effectiveDueAt ? 'primary.main' : 'text.secondary',
-            '&:hover': {
-              bgcolor: effectiveDueAt
-                ? (t) => alpha(t.palette.primary.main, 0.15)
-                : 'action.hover',
-            },
-          }}
-        />
-
-        {/* Botón de notas */}
-        <Tooltip title={showNotes ? 'Ocultar notas' : 'Añadir notas'}>
-          <IconButton
-            size="small"
-            onClick={() => setShowNotes((v) => !v)}
-            color={notes || showNotes ? 'primary' : 'default'}
-            sx={{
-              border: '1px solid',
-              borderColor: notes ? 'primary.main' : 'divider',
-              p: 0.5,
-              borderRadius: 1.5,
-            }}
-          >
-            <DescriptionOutlinedIcon sx={{ fontSize: 16 }} />
-          </IconButton>
-        </Tooltip>
-
-        {/* Tags detectados automáticamente */}
-        {parsed?.tags.map((t) => (
-          <Chip
-            key={t}
-            size="small"
-            label={'#' + t}
-            variant="outlined"
-            sx={{ fontSize: '0.6875rem', height: 22 }}
-          />
-        ))}
-
-        <Box sx={{ flex: 1 }} />
-
-        {/* Botón de confirmación */}
-        <Button
-          variant="contained"
-          size="small"
-          onClick={submit}
-          disabled={!cleanTitle}
-          sx={{
-            px: 2,
-            py: 0.5,
-            borderRadius: 1.5,
-            textTransform: 'none',
-            fontWeight: 600,
-            fontSize: '0.8125rem',
-          }}
-        >
-          Añadir tarea
-        </Button>
-        {onCancel ? (
-          <IconButton
-            size="small"
-            onClick={() => {
+      <div className="flex items-center gap-2 px-1">
+        <CheckSquare className="h-4 w-4 text-primary shrink-0" />
+        <input
+          ref={inputRef}
+          type="text"
+          autoFocus={autoFocus}
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              submit()
+            }
+            if (e.key === 'Escape') {
               setValue('')
               setNotes('')
               setShowNotes(false)
-              onCancel()
-            }}
-            aria-label="Cancelar"
-          >
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        ) : null}
-      </Stack>
-
-      {/* Menú de Proyectos */}
-      <Menu
-        anchorEl={projAnchor}
-        open={Boolean(projAnchor)}
-        onClose={() => setProjAnchor(null)}
-        slotProps={{ paper: { sx: { minWidth: 200, maxHeight: 320, borderRadius: 2 } } }}
-      >
-        <MenuItem
-          selected={effectiveProjectId === null}
-          onClick={() => {
-            setManualProjectId(null)
-            setProjAnchor(null)
+              onCancel?.()
+            }
           }}
-        >
-          <ListItemIcon>
-            <FolderOffOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText primary="Sin proyecto" />
-          {effectiveProjectId === null ? <CheckIcon fontSize="small" sx={{ ml: 1 }} /> : null}
-        </MenuItem>
-        <Divider />
-        {projects
-          .filter((p) => !p.archived)
-          .map((p) => (
-            <MenuItem
-              key={p.id}
-              selected={effectiveProjectId === p.id}
-              onClick={() => {
-                setManualProjectId(p.id)
-                setProjAnchor(null)
-              }}
+          className="flex-1 bg-transparent text-sm font-medium placeholder:text-muted-foreground focus:outline-none py-1"
+        />
+        {!value && (
+          <kbd className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 font-mono text-[11px] font-semibold leading-none rounded border border-border border-b-2 bg-muted text-muted-foreground shadow-sm">
+            N
+          </kbd>
+        )}
+      </div>
+
+      {/* Campo opcional de notas / descripción */}
+      {(showNotes || Boolean(notes)) && (
+        <div className="mt-2 px-1">
+          <Textarea
+            rows={2}
+            value={notes}
+            placeholder="Añadir notas o descripción adicional (opcional)..."
+            onChange={(e) => setNotes(e.target.value)}
+            className="min-h-0 resize-none border-border/50 bg-muted/30 p-2 text-xs focus-visible:ring-primary/30"
+          />
+        </div>
+      )}
+
+      <Separator className="my-2.5 opacity-60" />
+
+      {/* Barra de herramientas para clasificar con 1 clic */}
+      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+        {/* Selector de Proyecto */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer',
+                effectiveProject
+                  ? 'border-primary/30 bg-primary/10 text-primary font-semibold'
+                  : 'border-border text-muted-foreground',
+              )}
             >
-              <ListItemIcon>
-                <Box
-                  sx={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: '50%',
-                    bgcolor: p.color,
-                  }}
+              {effectiveProject ? (
+                <span
+                  className="h-2 w-2 rounded-full shrink-0"
+                  style={{ backgroundColor: effectiveProject.color }}
                 />
-              </ListItemIcon>
-              <ListItemText primary={p.name} />
-              {effectiveProjectId === p.id ? <CheckIcon fontSize="small" sx={{ ml: 1 }} /> : null}
-            </MenuItem>
-          ))}
-      </Menu>
-
-      {/* Menú de Criticidad / Prioridad */}
-      <Menu
-        anchorEl={prioAnchor}
-        open={Boolean(prioAnchor)}
-        onClose={() => setPrioAnchor(null)}
-        slotProps={{ paper: { sx: { minWidth: 170, borderRadius: 2 } } }}
-      >
-        {PRIORITIES.map((p) => (
-          <MenuItem
-            key={p}
-            selected={effectivePriority === p}
-            onClick={() => {
-              setManualPriority(p)
-              setPrioAnchor(null)
-            }}
-          >
-            <ListItemIcon>
-              <FlagIcon fontSize="small" sx={{ color: PRIORITY_COLOR[p] }} />
-            </ListItemIcon>
-            <ListItemText
-              primary={
-                <Typography
-                  variant="body2"
-                  sx={{
-                    fontWeight: effectivePriority === p ? 700 : 500,
-                    color: PRIORITY_COLOR[p],
+              ) : (
+                <Folder className="h-3.5 w-3.5" />
+              )}
+              <span>{effectiveProject ? effectiveProject.name : 'Sin proyecto'}</span>
+              {effectiveProject && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Quitar proyecto"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setManualProjectId(null)
                   }}
+                  className="ml-0.5 rounded-full p-0.5 hover:bg-foreground/10 text-muted-foreground hover:text-foreground"
                 >
-                  {PRIORITY_LABEL[p]}
-                </Typography>
-              }
-            />
-            {effectivePriority === p ? <CheckIcon fontSize="small" sx={{ ml: 1 }} /> : null}
-          </MenuItem>
-        ))}
-      </Menu>
-
-      {/* Menú de Fecha de Vencimiento */}
-      <Menu
-        anchorEl={dateAnchor}
-        open={Boolean(dateAnchor)}
-        onClose={() => setDateAnchor(null)}
-        slotProps={{ paper: { sx: { minWidth: 220, borderRadius: 2, p: 0.5 } } }}
-      >
-        <MenuItem
-          onClick={() => {
-            setManualDueAt(new Date().toISOString())
-            setDateAnchor(null)
-          }}
-        >
-          <ListItemIcon>
-            <CalendarTodayOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText
-            primary="Hoy"
-            secondary={format(new Date(), 'EEEE d MMM', { locale: es })}
-          />
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setManualDueAt(addDays(new Date(), 1).toISOString())
-            setDateAnchor(null)
-          }}
-        >
-          <ListItemIcon>
-            <CalendarTodayOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText
-            primary="Mañana"
-            secondary={format(addDays(new Date(), 1), 'EEEE d MMM', { locale: es })}
-          />
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setManualDueAt(addDays(new Date(), 3).toISOString())
-            setDateAnchor(null)
-          }}
-        >
-          <ListItemIcon>
-            <CalendarTodayOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText
-            primary="En 3 días"
-            secondary={format(addDays(new Date(), 3), 'EEEE d MMM', { locale: es })}
-          />
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setManualDueAt(addDays(new Date(), 7).toISOString())
-            setDateAnchor(null)
-          }}
-        >
-          <ListItemIcon>
-            <CalendarTodayOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText
-            primary="Próxima semana"
-            secondary={format(addDays(new Date(), 7), 'EEEE d MMM', { locale: es })}
-          />
-        </MenuItem>
-        <Divider sx={{ my: 0.5 }} />
-        <Box sx={{ px: 2, py: 1 }}>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-            Elegir otra fecha:
-          </Typography>
-          <TextField
-            type="date"
-            size="small"
-            fullWidth
-            slotProps={{
-              input: {
-                sx: { fontSize: '0.8125rem' },
-              },
-            }}
-            onChange={(e) => {
-              if (e.target.value) {
-                const picked = new Date(e.target.value + 'T09:00:00')
-                setManualDueAt(picked.toISOString())
-                setDateAnchor(null)
-              }
-            }}
-          />
-        </Box>
-        {effectiveDueAt ? (
-          <>
-            <Divider sx={{ my: 0.5 }} />
-            <MenuItem
-              onClick={() => {
-                setManualDueAt(null)
-                setDateAnchor(null)
-              }}
-              sx={{ color: 'error.main' }}
+                  <X className="h-3 w-3" />
+                </span>
+              )}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="min-w-[200px] max-h-80 overflow-y-auto">
+            <DropdownMenuItem
+              onClick={() => setManualProjectId(null)}
+              className="flex items-center justify-between"
             >
-              <ListItemText primary="Quitar fecha" />
-            </MenuItem>
-          </>
-        ) : null}
-      </Menu>
-    </Paper>
+              <div className="flex items-center gap-2">
+                <FolderMinus className="h-4 w-4 text-muted-foreground" />
+                <span>Sin proyecto</span>
+              </div>
+              {effectiveProjectId === null && <Check className="h-4 w-4" />}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {projects
+              .filter((p) => !p.archived)
+              .map((p) => (
+                <DropdownMenuItem
+                  key={p.id}
+                  onClick={() => setManualProjectId(p.id)}
+                  className="flex items-center justify-between"
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: p.color }}
+                    />
+                    <span className="truncate">{p.name}</span>
+                  </div>
+                  {effectiveProjectId === p.id && <Check className="h-4 w-4 shrink-0" />}
+                </DropdownMenuItem>
+              ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Indicador sutil de proyecto no encontrado si se usó @hint sin coincidencia */}
+        {parsed?.projectHint && !matchedProject && manualProjectId === undefined && (
+          <SimpleTooltip
+            content={`No existe el proyecto "@${parsed.projectHint}". Se mantiene en el texto y no se creará un proyecto nuevo.`}
+          >
+            <Badge
+              variant="outline"
+              className="cursor-pointer border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 text-[11px] font-medium"
+              onClick={() => setManualProjectId(null)}
+            >
+              @{parsed.projectHint} (no encontrado)
+            </Badge>
+          </SimpleTooltip>
+        )}
+
+        {/* Selector de Criticidad / Prioridad */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-accent focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
+              style={{
+                borderColor: `${PRIORITY_COLOR[effectivePriority]}50`,
+                backgroundColor: `${PRIORITY_COLOR[effectivePriority]}15`,
+                color: PRIORITY_COLOR[effectivePriority],
+              }}
+            >
+              <Flag className="h-3.5 w-3.5" style={{ color: PRIORITY_COLOR[effectivePriority] }} />
+              <span>{PRIORITY_LABEL[effectivePriority]}</span>
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="min-w-[170px]">
+            {PRIORITIES.map((p) => (
+              <DropdownMenuItem
+                key={p}
+                onClick={() => setManualPriority(p)}
+                className="flex items-center justify-between"
+              >
+                <div className="flex items-center gap-2">
+                  <Flag className="h-4 w-4" style={{ color: PRIORITY_COLOR[p] }} />
+                  <span
+                    className={cn(
+                      'text-sm',
+                      effectivePriority === p ? 'font-bold' : 'font-medium',
+                    )}
+                    style={{ color: PRIORITY_COLOR[p] }}
+                  >
+                    {PRIORITY_LABEL[p]}
+                  </span>
+                </div>
+                {effectivePriority === p && <Check className="h-4 w-4" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Selector de Fecha */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer',
+                effectiveDueAt
+                  ? 'border-primary/40 bg-primary/10 text-primary font-semibold'
+                  : 'border-border text-muted-foreground',
+              )}
+            >
+              <Calendar className="h-3.5 w-3.5" />
+              <span>{effectiveDueAt ? dueLabel(effectiveDueAt) : 'Sin fecha'}</span>
+              {effectiveDueAt && (
+                <span
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Quitar fecha"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setManualDueAt(null)
+                  }}
+                  className="ml-0.5 rounded-full p-0.5 hover:bg-foreground/10 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-3 w-3" />
+                </span>
+              )}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="min-w-[220px] p-1">
+            <DropdownMenuItem
+              onClick={() => setManualDueAt(startOfDay(new Date()).toISOString())}
+              className="flex flex-col items-start py-1.5"
+            >
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <span className="font-medium">Hoy</span>
+              </div>
+              <span className="text-[11px] text-muted-foreground pl-6 capitalize">
+                {format(new Date(), 'EEEE d MMM', { locale: es })}
+              </span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => setManualDueAt(startOfDay(addDays(new Date(), 1)).toISOString())}
+              className="flex flex-col items-start py-1.5"
+            >
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <span className="font-medium">Mañana</span>
+              </div>
+              <span className="text-[11px] text-muted-foreground pl-6 capitalize">
+                {format(addDays(new Date(), 1), 'EEEE d MMM', { locale: es })}
+              </span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => setManualDueAt(startOfDay(addDays(new Date(), 3)).toISOString())}
+              className="flex flex-col items-start py-1.5"
+            >
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <span className="font-medium">En 3 días</span>
+              </div>
+              <span className="text-[11px] text-muted-foreground pl-6 capitalize">
+                {format(addDays(new Date(), 3), 'EEEE d MMM', { locale: es })}
+              </span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => setManualDueAt(startOfDay(addDays(new Date(), 7)).toISOString())}
+              className="flex flex-col items-start py-1.5"
+            >
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-muted-foreground" />
+                <span className="font-medium">Próxima semana</span>
+              </div>
+              <span className="text-[11px] text-muted-foreground pl-6 capitalize">
+                {format(addDays(new Date(), 7), 'EEEE d MMM', { locale: es })}
+              </span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <div className="px-2 py-1.5" onClick={(e) => e.stopPropagation()}>
+              <label className="block text-[11px] text-muted-foreground mb-1">Elegir otra fecha:</label>
+              <Input
+                type="date"
+                className="h-8 text-xs"
+                onChange={(e) => {
+                  if (e.target.value) {
+                    const picked = startOfDay(new Date(e.target.value + 'T00:00:00'))
+                    setManualDueAt(picked.toISOString())
+                  }
+                }}
+              />
+            </div>
+            {effectiveDueAt && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => setManualDueAt(null)}
+                  className="text-destructive focus:text-destructive"
+                >
+                  Quitar fecha
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Botón de notas */}
+        <SimpleTooltip content={showNotes ? 'Ocultar notas' : 'Añadir notas'}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => setShowNotes((v) => !v)}
+            aria-label={showNotes ? 'Ocultar notas' : 'Añadir notas'}
+            className={cn(
+              'h-7 w-7 rounded-md border',
+              notes || showNotes
+                ? 'border-primary text-primary bg-primary/10'
+                : 'border-border text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <FileText className="h-3.5 w-3.5" />
+          </Button>
+        </SimpleTooltip>
+
+        {/* Tags detectados automáticamente */}
+        {parsed?.tags.map((t) => (
+          <Badge
+            key={t}
+            variant="outline"
+            className="h-6 text-[11px] font-normal border-border text-muted-foreground"
+          >
+            #{t}
+          </Badge>
+        ))}
+
+        {/* Botones de acción derecha */}
+        <div className="ml-auto flex items-center gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            onClick={submit}
+            disabled={!cleanTitle}
+            className="h-8 px-3.5 text-xs font-semibold rounded-lg shadow-xs"
+          >
+            Añadir tarea
+          </Button>
+          {onCancel && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                setValue('')
+                setNotes('')
+                setShowNotes(false)
+                onCancel()
+              }}
+              aria-label="Cancelar"
+              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+      </div>
+    </Card>
   )
 }

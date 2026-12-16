@@ -10,7 +10,6 @@ export const PRIMITIVE = {
     royal: '#10069F', // Official IDOM Reflex / Deep Royal Blue
     royalDark: '#0C056E',
     royalLight: '#2563EB',
-    royalGlow: '#6366F1',
     cyan: '#3EB7DE', // Official IDOM Cyan
     cyanLight: '#67E8F9',
     cyanDark: '#0284C7',
@@ -19,8 +18,6 @@ export const PRIMITIVE = {
   teal: { 300: '#5EEAD4', 400: '#2DD4BF', 700: '#0F766E', 800: '#115E59' },
   orange: { 300: '#FDBA74', 500: '#F97316', 700: '#C2410C' },
   blue: { 300: '#93C5FD', 500: '#3B82F6', 600: '#2563EB', 700: '#1D4ED8', 800: '#1E40AF' },
-  indigo: { 400: '#818CF8', 500: '#6366F1', 600: '#4F46E5' },
-  purple: { 400: '#C084FC', 500: '#A855F7', 600: '#9333EA', 700: '#7E22CE' },
   sap: { 400: '#338DF5', 500: '#0070F2', 600: '#0059C6', 700: '#004098' },
   sky: { 400: '#38BDF8', 500: '#0EA5E9', 600: '#0284C7', 700: '#0369A1' },
   red: { 400: '#F87171', 500: '#EF4444', 600: '#DC2626' },
@@ -62,7 +59,7 @@ export const SEMANTIC = {
     warning: PRIMITIVE.amber[700],
     success: PRIMITIVE.green[600],
     info: PRIMITIVE.idom.cyanDark,
-    background: PRIMITIVE.slate[50],
+    background: '#F4F6F9',
     surface: PRIMITIVE.white,
     surfaceElevated: PRIMITIVE.white,
     textPrimary: PRIMITIVE.slate[900],
@@ -140,37 +137,37 @@ export const PRIORITY_TEXT_TOKEN = {
 
 /** Layer 3 — component-level literals actually used when building the theme. */
 export const COMPONENT = {
-  /** Modern radius hierarchy */
+  /** Clean radius hierarchy */
   radiusDefault: 12,
-  radiusCard: 14,
-  radiusButton: 9,
-  radiusChip: 7,
+  radiusCard: 12,
+  radiusButton: 8,
+  radiusChip: 6,
   radiusPill: 999,
   /** Kinetic micro-interaction transitions */
   transitionFast: '120ms cubic-bezier(0.16, 1, 0.3, 1)',
   transitionNormal: '200ms cubic-bezier(0.16, 1, 0.3, 1)',
   transitionSpring: '280ms cubic-bezier(0.16, 1, 0.3, 1)',
   /** Frosted glass token helper */
-  backdropBlur: 'blur(20px) saturate(190%)',
-  /** Multi-stop ambient diffusion shadows (Antigravity Spatial Depth) */
+  backdropBlur: 'none',
+  /** Clean flat surfaces (depth from 1px hairline edges and tone steps) */
   shadowLight: {
-    card: '0 1px 2px 0 rgba(15, 23, 42, 0.03), 0 4px 12px -2px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.05)',
-    cardHover: '0 12px 32px -4px rgba(16, 6, 159, 0.09), 0 4px 12px -2px rgba(15, 23, 42, 0.04), 0 0 0 1px rgba(16, 6, 159, 0.16)',
-    float: '0 20px 48px -10px rgba(15, 23, 42, 0.14), 0 8px 20px -4px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.06)',
-    modal: '0 24px 60px -12px rgba(15, 23, 42, 0.20), 0 12px 28px -6px rgba(15, 23, 42, 0.10), 0 0 0 1px rgba(15, 23, 42, 0.08)',
+    card: 'none',
+    cardHover: '0 2px 8px -2px rgba(15, 23, 42, 0.08)',
+    float: '0 12px 28px -6px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.06)',
+    modal: '0 20px 48px -10px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.08)',
   },
   shadowDark: {
-    card: '0 0 0 1px rgba(255, 255, 255, 0.07), 0 2px 6px 0 rgba(0, 0, 0, 0.40), 0 8px 20px -2px rgba(0, 0, 0, 0.50)',
-    cardHover: '0 0 0 1px rgba(56, 189, 248, 0.30), 0 12px 36px -6px rgba(0, 0, 0, 0.75), 0 0 24px -4px rgba(56, 189, 248, 0.18)',
-    float: '0 0 0 1px rgba(255, 255, 255, 0.12), 0 24px 64px -12px rgba(0, 0, 0, 0.85), 0 8px 24px -4px rgba(0, 0, 0, 0.50)',
-    modal: '0 0 0 1px rgba(255, 255, 255, 0.12), 0 32px 80px -16px rgba(0, 0, 0, 0.90), 0 0 32px -4px rgba(56, 189, 248, 0.12)',
+    card: 'none',
+    cardHover: '0 2px 8px -2px rgba(0, 0, 0, 0.50)',
+    float: '0 16px 36px -8px rgba(0, 0, 0, 0.70), 0 0 0 1px rgba(255, 255, 255, 0.10)',
+    modal: '0 24px 60px -12px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.12)',
   },
 } as const
 
 /** Layer 4 — typography ramp tokens aligned with DESIGN.md and .impeccable/design.json */
 export const TYPOGRAPHY = {
   fontFamilySans: "'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
-  fontFamilyMono: "'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace",
+  fontFamilyMono: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
   display: {
     fontSize: '2rem',
     lineHeight: 1.25,

@@ -1,20 +1,13 @@
 import { useMemo } from 'react'
-import Box from '@mui/material/Box'
-import { Stack } from '@/components/ui'
-import Tooltip from '@mui/material/Tooltip'
-import { Typography } from '@/components/ui'
-import { alpha, useTheme } from '@mui/material/styles'
 import { eachDayOfInterval, format, startOfDay, startOfWeek, subWeeks } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { dayKey } from '@/utils/dates'
-import { TYPOGRAPHY } from '@/theme/design-tokens'
+import { SimpleTooltip } from '@/components/ui/tooltip'
 import type { Task } from '@/types'
 
 const WEEKDAYS = ['L', '', 'X', '', 'V', '', 'D']
 
 export function Heatmap({ tasks, weeks = 26 }: { tasks: Task[]; weeks?: number }) {
-  const theme = useTheme()
-
   const { columns, max, total } = useMemo(() => {
     const counts = new Map<string, number>()
     for (const t of tasks) {
@@ -44,91 +37,68 @@ export function Heatmap({ tasks, weeks = 26 }: { tasks: Task[]; weeks?: number }
   }, [tasks, weeks])
 
   const colorFor = (count: number) => {
-    if (count === 0) return alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.08 : 0.06)
+    if (count === 0) return 'bg-muted/70'
     const ratio = max === 0 ? 0 : count / max
-    const step = ratio > 0.75 ? 1 : ratio > 0.5 ? 0.75 : ratio > 0.25 ? 0.5 : 0.3
-    return alpha(theme.palette.primary.main, step)
+    if (ratio > 0.75) return 'bg-primary'
+    if (ratio > 0.5) return 'bg-primary/75'
+    if (ratio > 0.25) return 'bg-primary/50'
+    return 'bg-primary/30'
   }
 
   let lastMonth = ''
 
   return (
-    <Box>
-      <Box sx={{ overflowX: 'auto', pb: 0.5 }}>
-        <Box sx={{ display: 'inline-flex', gap: 0.5, alignItems: 'flex-start', minWidth: 'min-content' }}>
-          <Box sx={{ display: 'grid', gridTemplateRows: 'repeat(7, 12px)', gap: '3px', mt: '18px', mr: 0.25 }}>
+    <div className="w-full">
+      <div className="overflow-x-auto pb-2">
+        <div className="inline-flex gap-1 items-start min-w-min">
+          <div className="grid grid-rows-7 gap-[3px] mt-[18px] mr-1">
             {WEEKDAYS.map((d, i) => (
-              <Typography
+              <span
                 key={i}
-                variant="caption"
-                sx={{ fontSize: TYPOGRAPHY.micro.fontSize, color: 'text.secondary', lineHeight: '12px', width: 10 }}
+                className="text-[10px] text-muted-foreground leading-[12px] h-[12px] w-[10px] select-none"
               >
                 {d}
-              </Typography>
+              </span>
             ))}
-          </Box>
+          </div>
           {columns.map((week, wi) => {
             const monthLabel = format(week[0].date, 'MMM', { locale: es })
             const showMonth = monthLabel !== lastMonth
             lastMonth = monthLabel
             return (
-              <Box key={wi} sx={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                <Typography
-                  variant="caption"
-                  sx={{ fontSize: TYPOGRAPHY.micro.fontSize, height: 15, color: 'text.secondary', lineHeight: '15px' }}
-                >
+              <div key={wi} className="flex flex-col gap-[3px]">
+                <span className="text-[10px] h-[15px] leading-[15px] text-muted-foreground select-none">
                   {showMonth ? monthLabel : ''}
-                </Typography>
+                </span>
                 {week.map((cell) => (
-                  <Tooltip
+                  <SimpleTooltip
                     key={cell.date.toISOString()}
-                    title={`${cell.count} ${cell.count === 1 ? 'tarea' : 'tareas'} · ${format(cell.date, "d 'de' MMMM", { locale: es })}`}
+                    content={`${cell.count} ${cell.count === 1 ? 'tarea' : 'tareas'} · ${format(cell.date, "d 'de' MMMM", { locale: es })}`}
                   >
-                    <Box
-                      sx={{
-                        width: 12,
-                        height: 12,
-                        borderRadius: '2px',
-                        bgcolor: colorFor(cell.count),
-                        outline: '1px solid',
-                        outlineColor: alpha(theme.palette.text.primary, 0.04),
-                        transition: 'transform 120ms ease',
-                        '&:hover': { transform: 'scale(1.25)' },
-                      }}
+                    <div
+                      className={`w-3 h-3 rounded-[2px] transition-transform duration-100 hover:scale-125 cursor-pointer ring-1 ring-border/20 ${colorFor(cell.count)}`}
                     />
-                  </Tooltip>
+                  </SimpleTooltip>
                 ))}
-              </Box>
+              </div>
             )
           })}
-        </Box>
-      </Box>
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1 }}>
-        <Typography variant="caption" color="text.secondary">
+        </div>
+      </div>
+      <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
+        <span>
           {total} tareas en {weeks} semanas
-        </Typography>
-        <Box sx={{ flex: 1 }} />
-        <Typography variant="caption" color="text.secondary">
-          menos
-        </Typography>
-        {[0, 0.3, 0.5, 0.75, 1].map((s, i) => (
-          <Box
-            key={i}
-            sx={{
-              width: 11,
-              height: 11,
-              borderRadius: '2px',
-              bgcolor:
-                s === 0
-                  ? alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.08 : 0.06)
-                  : alpha(theme.palette.primary.main, s),
-            }}
-          />
-        ))}
-        <Typography variant="caption" color="text.secondary">
-          mas
-        </Typography>
-      </Stack>
-    </Box>
+        </span>
+        <div className="flex-1" />
+        <span>Menos</span>
+        <div className="w-2.5 h-2.5 rounded-[2px] bg-muted/70 ring-1 ring-border/20" />
+        <div className="w-2.5 h-2.5 rounded-[2px] bg-primary/30" />
+        <div className="w-2.5 h-2.5 rounded-[2px] bg-primary/50" />
+        <div className="w-2.5 h-2.5 rounded-[2px] bg-primary/75" />
+        <div className="w-2.5 h-2.5 rounded-[2px] bg-primary" />
+        <span>Más</span>
+      </div>
+    </div>
   )
 }
+export default Heatmap

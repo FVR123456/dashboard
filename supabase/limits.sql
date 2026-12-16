@@ -12,10 +12,15 @@
 -- 1. Longitudes maximas. Sin esto, un solo campo puede guardar megabytes.
 -- -----------------------------------------------------------------------------
 
+alter table public.tasks     drop constraint if exists tasks_id_len;
 alter table public.tasks     drop constraint if exists tasks_title_len;
 alter table public.tasks     drop constraint if exists tasks_notes_len;
 alter table public.tasks     drop constraint if exists tasks_tags_len;
+alter table public.tasks     drop constraint if exists tasks_recurrence_size;
+alter table public.projects  drop constraint if exists projects_id_len;
 alter table public.projects  drop constraint if exists projects_name_len;
+alter table public.projects  drop constraint if exists projects_color_len;
+alter table public.resources drop constraint if exists resources_id_len;
 alter table public.resources drop constraint if exists resources_text_len;
 
 -- Postgres no admite subconsultas dentro de un CHECK, asi que la longitud de la
@@ -28,16 +33,23 @@ strict
 as $$ select coalesce(max(char_length(t)), 0) from unnest(tags) as t $$;
 
 alter table public.tasks
-  add constraint tasks_title_len check (char_length(title) <= 300),
-  add constraint tasks_notes_len check (char_length(notes) <= 10000),
-  add constraint tasks_tags_len  check (
+  add constraint tasks_id_len          check (char_length(id) <= 64),
+  add constraint tasks_title_len       check (char_length(title) <= 300),
+  add constraint tasks_notes_len       check (char_length(notes) <= 10000),
+  add constraint tasks_tags_len        check (
     cardinality(tags) <= 20 and public.max_tag_len(tags) <= 40
+  ),
+  add constraint tasks_recurrence_size check (
+    recurrence is null or pg_column_size(recurrence) <= 1024
   );
 
 alter table public.projects
-  add constraint projects_name_len check (char_length(name) <= 80);
+  add constraint projects_id_len    check (char_length(id) <= 64),
+  add constraint projects_name_len  check (char_length(name) <= 80),
+  add constraint projects_color_len check (char_length(color) <= 32);
 
 alter table public.resources
+  add constraint resources_id_len   check (char_length(id) <= 64),
   add constraint resources_text_len check (
     char_length(title) <= 200
     and char_length(url) <= 2000
@@ -68,10 +80,10 @@ declare
   used_rows    integer;
   already_here boolean;
 begin
-  execute format('select exists (select 1 from public.%I where id = $1)', tg_table_name)
-    into already_here using new.id;
+  execute format('select exists (select 1 from public.%I where id = $1 and user_id = $2)', tg_table_name)
+    into already_here using new.id, new.user_id;
   if already_here then
-    return new;  -- es un upsert sobre una fila existente: no consume cuota
+    return new;  -- es un upsert sobre una fila existente del mismo usuario: no consume cuota
   end if;
 
   max_rows := case tg_table_name
@@ -97,6 +109,8 @@ begin
   return new;
 end;
 $$;
+
+revoke execute on function public.enforce_row_quota() from anon, authenticated, public;
 
 drop trigger if exists tasks_quota     on public.tasks;
 drop trigger if exists projects_quota  on public.projects;

@@ -30,6 +30,8 @@ build/
 .agents/
 .codex/
 .impeccable/
+.taste-skill/
+skills-lock.json
 
 # ==========================================
 # Cloud & Deployment Platforms

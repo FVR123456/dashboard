@@ -1,57 +1,60 @@
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
-import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
-import Card from '@mui/material/Card'
-import Chip from '@mui/material/Chip'
-import Divider from '@mui/material/Divider'
-import MenuItem from '@mui/material/MenuItem'
-import Paper from '@mui/material/Paper'
-import Skeleton from '@mui/material/Skeleton'
-import TextField from '@mui/material/TextField'
-import { alpha, useTheme } from '@mui/material/styles'
-import AccountTreeIcon from '@mui/icons-material/AccountTree'
-import BarChartIcon from '@mui/icons-material/BarChart'
-import BoltIcon from '@mui/icons-material/Bolt'
-import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined'
-import CheckCircleIcon from '@mui/icons-material/CheckCircleOutlined'
-import LinkIcon from '@mui/icons-material/Link'
-import MenuBookIcon from '@mui/icons-material/MenuBook'
-import OpenInNewIcon from '@mui/icons-material/OpenInNew'
-import PendingActionsIcon from '@mui/icons-material/PendingActions'
-import PlayArrowIcon from '@mui/icons-material/PlayArrow'
-import StickyNote2Icon from '@mui/icons-material/StickyNote2'
-import StorageIcon from '@mui/icons-material/Storage'
-import TaskAltIcon from '@mui/icons-material/TaskAlt'
-import TimerOutlinedIcon from '@mui/icons-material/TimerOutlined'
-import WarningAmberIcon from '@mui/icons-material/WarningAmber'
+import {
+  AlertTriangle,
+  BarChart2,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  Database,
+  ExternalLink,
+  FileText,
+  GitFork,
+  Link2,
+  Play,
+  Timer,
+  Zap,
+} from 'lucide-react'
 import { motion, AnimatePresence } from 'motion/react'
-import { EmptyState, SectionTitle } from '@/components/ui/bits'
-import { Stack, Typography } from '@/components/ui'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Separator } from '@/components/ui/separator'
+import { TodayNotesPanel } from '@/components/notes/TodayNotesPanel'
 import { QuickAdd } from '@/components/tasks/QuickAdd'
 import { TaskRow } from '@/components/tasks/TaskRow'
-import { useData, useFocusTimer, useUi } from '@/hooks'
+import { useData, useFocusTimer, useThemeMode, useUi } from '@/hooks'
+import { cn } from '@/lib/utils'
 import { buildSeries, computeKpis } from '@/domain/metrics'
 import { fmt, isDueToday, isDueWithin, isOverdue } from '@/utils/dates'
-import { COMPONENT, mono } from '@/theme'
+import { startOfDay } from 'date-fns'
 import { PRIORITY_RANK, RESOURCE_LABEL, type ResourceKind } from '@/types'
-import { getPlatformBadge } from '@/pages/Links'
+import { getPlatformBadge, sanitizeHttpUrl } from '@/utils/urls'
 
 // Carga perezosa del gráfico de velocidad
 const BarChart = lazy(() => import('@mui/x-charts/BarChart').then((m) => ({ default: m.BarChart })))
 const CHART_HEIGHT = 150
 
 const KIND_ICON: Record<ResourceKind, React.ReactNode> = {
-  report: <BarChartIcon sx={{ fontSize: 15 }} />,
-  notebook: <MenuBookIcon sx={{ fontSize: 15 }} />,
-  pipeline: <AccountTreeIcon sx={{ fontSize: 15 }} />,
-  lakehouse: <StorageIcon sx={{ fontSize: 15 }} />,
-  link: <LinkIcon sx={{ fontSize: 15 }} />,
-  note: <StickyNote2Icon sx={{ fontSize: 15 }} />,
+  report: <BarChart2 className="h-3.5 w-3.5" />,
+  notebook: <BookOpen className="h-3.5 w-3.5" />,
+  pipeline: <GitFork className="h-3.5 w-3.5" />,
+  lakehouse: <Database className="h-3.5 w-3.5" />,
+  link: <Link2 className="h-3.5 w-3.5" />,
+  note: <FileText className="h-3.5 w-3.5" />,
 }
 
 export function Today() {
-  const theme = useTheme()
+  const { resolved } = useThemeMode()
+  const isDark = resolved === 'dark'
   const { tasks, projects, resources, updateResource } = useData()
   const { openTask } = useUi()
   const focusTimer = useFocusTimer()
@@ -133,596 +136,280 @@ export function Today() {
   const completionRate =
     totalTodayTasks > 0 ? Math.round((kpis.doneToday / totalTodayTasks) * 100) : kpis.doneToday > 0 ? 100 : 0
 
-
   const formattedDate = useMemo(() => {
     const raw = fmt(new Date().toISOString(), "EEEE, d 'de' MMMM")
     return raw.charAt(0).toUpperCase() + raw.slice(1)
   }, [])
 
   return (
-    <Stack spacing={2.5}>
-      {/* Hero Bento de Enfoque Diario */}
-      <Card
-        sx={{
-          p: { xs: 2, sm: 3 },
-          borderRadius: `${COMPONENT.radiusCard}px`,
-          border: '1px solid',
-          borderColor: (t) =>
-            t.palette.mode === 'dark' ? alpha(t.palette.primary.main, 0.25) : alpha(t.palette.primary.main, 0.16),
-          background: (t) =>
-            t.palette.mode === 'dark'
-              ? `radial-gradient(ellipse 80% 70% at 0% 0%, ${alpha(t.palette.primary.main, 0.18)} 0%, transparent 65%), linear-gradient(135deg, ${alpha(t.palette.background.paper, 0.96)} 0%, ${alpha(t.palette.background.paper, 0.82)} 100%)`
-              : `radial-gradient(ellipse 80% 70% at 0% 0%, ${alpha(t.palette.primary.main, 0.08)} 0%, transparent 65%), linear-gradient(135deg, #ffffff 0%, ${alpha(t.palette.background.paper, 0.92)} 100%)`,
-          boxShadow: (t) =>
-            t.palette.mode === 'dark'
-              ? '0 12px 32px -4px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(56, 189, 248, 0.12)'
-              : '0 8px 28px -4px rgba(16, 6, 159, 0.08), 0 2px 8px -2px rgba(15, 23, 42, 0.04)',
-        }}
-      >
-        <Stack
-          direction={{ xs: 'column', md: 'row' }}
-          spacing={2.5}
-          alignItems={{ xs: 'flex-start', md: 'center' }}
-          justifyContent="space-between"
-        >
-          <Box sx={{ maxWidth: 580 }}>
-            <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 0.75 }}>
-              <Box
-                sx={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: '50%',
-                  bgcolor: 'primary.main',
-                  boxShadow: (t) => `0 0 8px ${t.palette.primary.main}`,
-                }}
-              />
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ fontWeight: 600, fontSize: '0.8125rem' }}
-              >
-                {formattedDate}
-              </Typography>
-            </Stack>
-
-            <Typography
-              variant="h2"
-              sx={{
-                fontWeight: 800,
-                letterSpacing: '-0.025em',
-                fontSize: { xs: '1.4rem', sm: '1.75rem' },
-                lineHeight: 1.25,
-                mb: 1,
-              }}
-            >
+    <div className="flex flex-col gap-4 lg:gap-5 w-full min-w-0">
+      {/* Encabezado de Mando Diario + Tira de Telemetría Integrada */}
+      <Card className="p-4 sm:p-5 border-border bg-card shadow-none">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground leading-tight">
               {totalTodayTasks === 0
                 ? 'Todo al día por hoy'
                 : completionRate === 100
                   ? '¡Completaste todo lo de hoy!'
                   : `${kpis.doneToday} de ${totalTodayTasks} tareas listas`}
-            </Typography>
+            </h2>
 
-            {totalTodayTasks > 0 ? (
-              <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 1.5 }}>
-                <Box
-                  sx={{
-                    flex: 1,
-                    maxWidth: 260,
-                    height: 8,
-                    borderRadius: 4,
-                    bgcolor: (t) => alpha(t.palette.primary.main, 0.12),
-                    p: '1px',
-                    overflow: 'hidden',
-                  }}
-                >
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${completionRate}%` }}
-                    transition={{ type: 'spring', stiffness: 90, damping: 18 }}
-                    style={{
-                      height: '100%',
-                      backgroundColor:
-                        completionRate === 100 ? theme.palette.success.main : theme.palette.primary.main,
-                      borderRadius: COMPONENT.radiusPill,
-                    }}
-                  />
-                </Box>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    fontFamily: mono,
-                    fontVariantNumeric: 'tabular-nums',
-                    fontFeatureSettings: '"tnum" 1',
-                    fontWeight: 700,
-                    color: completionRate === 100 ? 'success.main' : 'primary.main',
-                    fontSize: '0.8125rem',
-                  }}
-                >
-                  {completionRate}%
-                </Typography>
-              </Stack>
-            ) : (
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                No tienes vencimientos pendientes para hoy. Buen momento para avanzar en el backlog.
-              </Typography>
-            )}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-1.5">
+              <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-muted-foreground">
+                <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
+                {formattedDate}
+              </span>
 
-            {/* Dignified calm celebration banner */}
-            {completionRate === 100 && totalTodayTasks > 0 && (
-              <Box
-                sx={{
-                  mb: 1.5,
-                  p: 1.1,
-                  px: 1.5,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1.25,
-                  borderRadius: `${COMPONENT.radiusButton}px`,
-                  bgcolor: (t) => alpha(t.palette.success.main, t.palette.mode === 'dark' ? 0.12 : 0.08),
-                  border: '1px solid',
-                  borderColor: (t) => alpha(t.palette.success.main, 0.32),
-                }}
-              >
-                <CheckCircleIcon sx={{ fontSize: 18, color: 'success.main', flexShrink: 0 }} />
-                <Typography variant="body2" sx={{ fontWeight: 600, color: 'text.primary', fontSize: '0.8125rem' }}>
-                  Todas las tareas del día completadas
-                </Typography>
-              </Box>
-            )}
-
-            {/* Barra compacta de estado y ritmo diario */}
-            <Stack direction="row" spacing={1} flexWrap="wrap" alignItems="center">
-              {kpis.overdue > 0 && (
-                <Chip
-                  size="small"
-                  icon={<WarningAmberIcon fontSize="small" />}
-                  label={`${kpis.overdue} vencida${kpis.overdue > 1 ? 's' : ''}`}
-                  color="error"
-                  variant="outlined"
-                  sx={{
-                    fontFamily: mono,
-                    fontVariantNumeric: 'tabular-nums',
-                    fontFeatureSettings: '"tnum" 1',
-                    fontWeight: 600,
-                    fontSize: '0.75rem',
-                    borderRadius: `${COMPONENT.radiusChip}px`,
-                  }}
-                />
+              {totalTodayTasks > 0 ? (
+                <div className="flex items-center gap-2">
+                  <div className="w-32 sm:w-44 h-2 rounded-full bg-primary/15 overflow-hidden">
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${completionRate}%` }}
+                      transition={{ type: 'spring', stiffness: 90, damping: 18 }}
+                      className={cn(
+                        'h-full rounded-full',
+                        completionRate === 100 ? 'bg-emerald-500' : 'bg-primary',
+                      )}
+                    />
+                  </div>
+                  <span
+                    className={cn(
+                      'font-mono font-bold text-xs sm:text-sm tabular-nums',
+                      completionRate === 100 ? 'text-emerald-500' : 'text-primary',
+                    )}
+                  >
+                    {completionRate}%
+                  </span>
+                </div>
+              ) : (
+                <span className="text-xs sm:text-sm text-muted-foreground">
+                  No tienes vencimientos pendientes para hoy. Buen momento para avanzar en el backlog.
+                </span>
               )}
-              {kpis.wip > 0 && (
-                <Chip
-                  size="small"
-                  icon={<BoltIcon fontSize="small" />}
-                  label={`${kpis.wip} en curso`}
-                  color="warning"
-                  variant="outlined"
-                  sx={{
-                    fontFamily: mono,
-                    fontVariantNumeric: 'tabular-nums',
-                    fontFeatureSettings: '"tnum" 1',
-                    fontWeight: 600,
-                    fontSize: '0.75rem',
-                    borderRadius: `${COMPONENT.radiusChip}px`,
-                  }}
-                />
-              )}
-              <Chip
-                size="small"
-                icon={<TimerOutlinedIcon fontSize="small" />}
-                label={`${focusTimeFormatted} en foco`}
-                variant="outlined"
-                sx={{
-                  fontFamily: mono,
-                  fontVariantNumeric: 'tabular-nums',
-                  fontFeatureSettings: '"tnum" 1',
-                  fontWeight: 600,
-                  fontSize: '0.75rem',
-                  borderRadius: `${COMPONENT.radiusChip}px`,
-                  borderColor: (t) => alpha(t.palette.primary.main, 0.35),
-                  color: 'primary.main',
-                  bgcolor: (t) => alpha(t.palette.primary.main, 0.08),
-                }}
-              />
-            </Stack>
-          </Box>
+
+              {completionRate === 100 && totalTodayTasks > 0 ? (
+                <span className="inline-flex items-center gap-1.5 py-0.5 px-2.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>Todas las tareas del día completadas</span>
+                </span>
+              ) : null}
+
+              {kpis.overdue > 0 ? (
+                <span className="inline-flex items-center gap-1.5 py-0.5 px-2.5 font-mono tabular-nums text-xs font-medium rounded-full border border-rose-500/25 bg-rose-500/10 text-rose-600 dark:text-rose-400">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  <span>{kpis.overdue} vencida{kpis.overdue > 1 ? 's' : ''}</span>
+                </span>
+              ) : null}
+            </div>
+          </div>
 
           {/* Selector de proyecto y Acción Primaria */}
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={1.25}
-            alignItems={{ sm: 'center' }}
-            sx={{ width: { xs: '100%', md: 'auto' } }}
-          >
-            <TextField
-              select
-              size="small"
-              value={selectedProject}
-              onChange={(e) => setSelectedProject(e.target.value)}
-              sx={{ minWidth: { xs: '100%', sm: 200 } }}
-              slotProps={{
-                select: { displayEmpty: true },
-                htmlInput: {
-                  'aria-label': 'Filtrar tareas por proyecto',
-                },
-              }}
-            >
-              <MenuItem value="all">Todos los proyectos</MenuItem>
-              {projects.map((p) => (
-                <MenuItem key={p.id} value={p.id}>
-                  <Stack direction="row" alignItems="center" spacing={1}>
-                    <Box sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: p.color, flexShrink: 0 }} />
-                    <Typography variant="body2" noWrap>
-                      {p.name}
-                    </Typography>
-                  </Stack>
-                </MenuItem>
-              ))}
-            </TextField>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="w-full sm:w-[200px] justify-between h-9 text-xs font-medium rounded-lg"
+                  aria-label="Filtrar tareas por proyecto"
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    {selectedProject === 'all' ? (
+                      'Todos los proyectos'
+                    ) : (
+                      <>
+                        <span
+                          className="h-2 w-2 rounded-full shrink-0"
+                          style={{ backgroundColor: projects.find((p) => p.id === selectedProject)?.color }}
+                        />
+                        <span className="truncate">{projects.find((p) => p.id === selectedProject)?.name}</span>
+                      </>
+                    )}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-50 shrink-0" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-[200px]">
+                <DropdownMenuItem onClick={() => setSelectedProject('all')}>
+                  Todos los proyectos
+                </DropdownMenuItem>
+                {projects.map((p) => (
+                  <DropdownMenuItem key={p.id} onClick={() => setSelectedProject(p.id)} className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: p.color }} />
+                    <span className="truncate text-xs">{p.name}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             {focus.length > 0 && (
               <Button
-                variant="contained"
-                color="warning"
-                size="medium"
-                startIcon={<PlayArrowIcon />}
                 onClick={() => focusTimer.startFocus(focus[0].id, focus[0].title)}
-                sx={{
-                  borderRadius: `${COMPONENT.radiusButton}px`,
-                  px: 2.25,
-                  py: 0.8,
-                  fontWeight: 600,
-                  textTransform: 'none',
-                  whiteSpace: 'nowrap',
-                  '&:focus-visible': {
-                    outline: (t) => `2px solid ${t.palette.warning.main}`,
-                    outlineOffset: 2,
-                  },
-                }}
+                className="bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs whitespace-nowrap shadow-xs flex items-center gap-2 h-9 px-4 cursor-pointer rounded-lg"
               >
-                Iniciar Enfoque
+                <Play className="h-3.5 w-3.5 fill-current" />
+                <span>Iniciar Enfoque</span>
               </Button>
             )}
-          </Stack>
-        </Stack>
+          </div>
+        </div>
 
-        <Divider
-          sx={{
-            my: { xs: 2, sm: 2.25 },
-            borderColor: (t) => alpha(t.palette.divider, 0.5),
-          }}
-        />
-
-        {/* Telemetría Operativa Compacta (Tira de alta densidad) */}
-        <Box
-          sx={{
-            display: 'grid',
-            gap: { xs: 1, sm: 1.25, md: 1.5 },
-            gridTemplateColumns: {
-              xs: 'repeat(2, 1fr)',
-              sm: 'repeat(3, 1fr)',
-              md: 'repeat(5, 1fr)',
-            },
-            p: { xs: 1, sm: 1.25 },
-            borderRadius: `${COMPONENT.radiusButton}px`,
-            bgcolor: (t) =>
-              t.palette.mode === 'dark'
-                ? alpha(t.palette.common.white, 0.02)
-                : alpha(t.palette.common.black, 0.015),
-            border: '1px solid',
-            borderColor: (t) =>
-              t.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)',
-          }}
-        >
+        {/* Telemetría Operativa Integrada */}
+        <div className="mt-4 pt-3.5 border-t border-border/70 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-x-4 gap-y-3 md:gap-x-0 md:divide-x md:divide-border/60 min-w-0">
           {/* 1. Para hoy */}
-          <Box
-            sx={{
-              p: { xs: 1, sm: 1.25 },
-              borderRadius: `${COMPONENT.radiusChip}px`,
-              minWidth: 0,
-              transition: 'background-color 150ms ease',
-              '&:hover': {
-                bgcolor: (t) =>
-                  t.palette.mode === 'dark' ? alpha(t.palette.common.white, 0.04) : alpha(t.palette.common.black, 0.025),
-              },
-            }}
-          >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5} sx={{ mb: 0.5 }}>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ fontWeight: 650, fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}
-                noWrap
-              >
+          <div className="md:px-4 first:md:pl-0 last:md:pr-0 min-w-0">
+            <div className="flex items-center justify-between gap-1 mb-0.5">
+              <span className="text-[11px] font-semibold text-muted-foreground truncate">
                 Para hoy
-              </Typography>
-              <PendingActionsIcon sx={{ fontSize: 16, color: 'text.secondary', opacity: 0.8 }} />
-            </Stack>
-            <Typography
-              component="div"
-              sx={{
-                fontFamily: mono,
-                fontVariantNumeric: 'tabular-nums',
-                fontFeatureSettings: '"tnum" 1',
-                fontWeight: 750,
-                fontSize: { xs: '1.25rem', sm: '1.4rem' },
-                lineHeight: 1.15,
-                mb: 0.25,
-              }}
-              noWrap
-            >
+              </span>
+              <Clock className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0" />
+            </div>
+            <div className="font-mono tabular-nums font-bold text-xl leading-tight text-foreground">
               {kpis.dueToday}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.6875rem' }} noWrap>
+            </div>
+            <span className="text-[11px] text-muted-foreground truncate block mt-0.5">
               con fecha de hoy
-            </Typography>
-          </Box>
+            </span>
+          </div>
 
           {/* 2. Vencidas */}
-          <Box
-            sx={{
-              p: { xs: 1, sm: 1.25 },
-              borderRadius: `${COMPONENT.radiusChip}px`,
-              minWidth: 0,
-              bgcolor: (t) =>
-                kpis.overdue > 0
-                  ? alpha(t.palette.error.main, t.palette.mode === 'dark' ? 0.12 : 0.06)
-                  : 'transparent',
-              transition: 'background-color 150ms ease',
-              '&:hover': {
-                bgcolor: (t) =>
-                  kpis.overdue > 0
-                    ? alpha(t.palette.error.main, t.palette.mode === 'dark' ? 0.18 : 0.1)
-                    : t.palette.mode === 'dark'
-                      ? alpha(t.palette.common.white, 0.04)
-                      : alpha(t.palette.common.black, 0.025),
-              },
-            }}
-          >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5} sx={{ mb: 0.5 }}>
-              <Typography
-                variant="caption"
-                sx={{
-                  fontWeight: 650,
-                  fontSize: '0.6875rem',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.03em',
-                  color: kpis.overdue > 0 ? 'error.main' : 'text.secondary',
-                }}
-                noWrap
+          <div className="md:px-4 first:md:pl-0 last:md:pr-0 min-w-0">
+            <div className="flex items-center justify-between gap-1 mb-0.5">
+              <span
+                className={cn(
+                  'text-[11px] font-semibold truncate',
+                  kpis.overdue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-muted-foreground',
+                )}
               >
                 Vencidas
-              </Typography>
-              <WarningAmberIcon
-                sx={{
-                  fontSize: 16,
-                  color: kpis.overdue > 0 ? 'error.main' : 'text.secondary',
-                  opacity: kpis.overdue > 0 ? 1 : 0.8,
-                }}
+              </span>
+              <AlertTriangle
+                className={cn(
+                  'h-3.5 w-3.5 shrink-0',
+                  kpis.overdue > 0 ? 'text-rose-500' : 'text-muted-foreground/60',
+                )}
               />
-            </Stack>
-            <Typography
-              component="div"
-              sx={{
-                fontFamily: mono,
-                fontVariantNumeric: 'tabular-nums',
-                fontFeatureSettings: '"tnum" 1',
-                fontWeight: 750,
-                fontSize: { xs: '1.25rem', sm: '1.4rem' },
-                lineHeight: 1.15,
-                mb: 0.25,
-                color: kpis.overdue > 0 ? 'error.main' : 'inherit',
-              }}
-              noWrap
+            </div>
+            <div
+              className={cn(
+                'font-mono tabular-nums font-bold text-xl leading-tight',
+                kpis.overdue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-foreground',
+              )}
             >
               {kpis.overdue}
-            </Typography>
-            <Typography
-              variant="caption"
-              sx={{
-                fontSize: '0.6875rem',
-                color: kpis.overdue > 0 ? 'error.main' : 'success.main',
-                fontWeight: kpis.overdue > 0 ? 600 : 500,
-              }}
-              noWrap
+            </div>
+            <span
+              className={cn(
+                'text-[11px] truncate block mt-0.5 font-medium',
+                kpis.overdue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400',
+              )}
             >
               {kpis.overdue > 0 ? 'requieren atención' : 'al día'}
-            </Typography>
-          </Box>
+            </span>
+          </div>
 
           {/* 3. En curso */}
-          <Box
-            sx={{
-              p: { xs: 1, sm: 1.25 },
-              borderRadius: `${COMPONENT.radiusChip}px`,
-              minWidth: 0,
-              transition: 'background-color 150ms ease',
-              '&:hover': {
-                bgcolor: (t) =>
-                  t.palette.mode === 'dark' ? alpha(t.palette.common.white, 0.04) : alpha(t.palette.common.black, 0.025),
-              },
-            }}
-          >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5} sx={{ mb: 0.5 }}>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ fontWeight: 650, fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}
-                noWrap
-              >
+          <div className="md:px-4 first:md:pl-0 last:md:pr-0 min-w-0">
+            <div className="flex items-center justify-between gap-1 mb-0.5">
+              <span className="text-[11px] font-semibold text-muted-foreground truncate">
                 En curso
-              </Typography>
-              <BoltIcon sx={{ fontSize: 16, color: 'warning.main', opacity: 0.9 }} />
-            </Stack>
-            <Typography
-              component="div"
-              sx={{
-                fontFamily: mono,
-                fontVariantNumeric: 'tabular-nums',
-                fontFeatureSettings: '"tnum" 1',
-                fontWeight: 750,
-                fontSize: { xs: '1.25rem', sm: '1.4rem' },
-                lineHeight: 1.15,
-                mb: 0.25,
-              }}
-              noWrap
-            >
+              </span>
+              <Zap className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+            </div>
+            <div className="font-mono tabular-nums font-bold text-xl leading-tight text-foreground">
               {kpis.wip}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.6875rem' }} noWrap>
+            </div>
+            <span className="text-[11px] text-muted-foreground truncate block mt-0.5">
               {kpis.wip > 3 ? 'carga alta' : 'en progreso'}
-            </Typography>
-          </Box>
+            </span>
+          </div>
 
           {/* 4. Hechas hoy */}
-          <Box
-            sx={{
-              p: { xs: 1, sm: 1.25 },
-              borderRadius: `${COMPONENT.radiusChip}px`,
-              minWidth: 0,
-              transition: 'background-color 150ms ease',
-              '&:hover': {
-                bgcolor: (t) =>
-                  t.palette.mode === 'dark' ? alpha(t.palette.common.white, 0.04) : alpha(t.palette.common.black, 0.025),
-              },
-            }}
-          >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5} sx={{ mb: 0.5 }}>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ fontWeight: 650, fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}
-                noWrap
-              >
+          <div className="md:px-4 first:md:pl-0 last:md:pr-0 min-w-0">
+            <div className="flex items-center justify-between gap-1 mb-0.5">
+              <span className="text-[11px] font-semibold text-muted-foreground truncate">
                 Hechas hoy
-              </Typography>
-              <CheckCircleIcon sx={{ fontSize: 16, color: 'success.main', opacity: 0.9 }} />
-            </Stack>
-            <Typography
-              component="div"
-              sx={{
-                fontFamily: mono,
-                fontVariantNumeric: 'tabular-nums',
-                fontFeatureSettings: '"tnum" 1',
-                fontWeight: 750,
-                fontSize: { xs: '1.25rem', sm: '1.4rem' },
-                lineHeight: 1.15,
-                mb: 0.25,
-              }}
-              noWrap
-            >
+              </span>
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+            </div>
+            <div className="font-mono tabular-nums font-bold text-xl leading-tight text-foreground">
               {kpis.doneToday}
-            </Typography>
-            <Typography
-              variant="caption"
-              sx={{
-                fontFamily: mono,
-                fontVariantNumeric: 'tabular-nums',
-                fontFeatureSettings: '"tnum" 1',
-                fontSize: '0.6875rem',
-                color: doneDelta > 0 ? 'success.main' : doneDelta < 0 ? 'error.main' : 'text.secondary',
-                fontWeight: doneDelta !== 0 ? 600 : 400,
-              }}
-              noWrap
+            </div>
+            <span
+              className={cn(
+                'font-mono tabular-nums text-[11px] truncate block mt-0.5',
+                doneDelta > 0
+                  ? 'text-emerald-600 dark:text-emerald-400 font-medium'
+                  : doneDelta < 0
+                    ? 'text-rose-600 dark:text-rose-400 font-medium'
+                    : 'text-muted-foreground',
+              )}
             >
               {doneDelta > 0 ? `+${doneDelta}` : `${doneDelta}`} vs sem. ant.
-            </Typography>
-          </Box>
+            </span>
+          </div>
 
           {/* 5. Tiempo en foco */}
-          <Box
-            sx={{
-              p: { xs: 1, sm: 1.25 },
-              borderRadius: `${COMPONENT.radiusChip}px`,
-              minWidth: 0,
-              gridColumn: { xs: 'span 2', sm: 'span 1' },
-              transition: 'background-color 150ms ease',
-              '&:hover': {
-                bgcolor: (t) =>
-                  t.palette.mode === 'dark' ? alpha(t.palette.common.white, 0.04) : alpha(t.palette.common.black, 0.025),
-              },
-            }}
-          >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5} sx={{ mb: 0.5 }}>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ fontWeight: 650, fontSize: '0.6875rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}
-                noWrap
-              >
+          <div className="md:px-4 first:md:pl-0 last:md:pr-0 min-w-0 col-span-2 sm:col-span-1">
+            <div className="flex items-center justify-between gap-1 mb-0.5">
+              <span className="text-[11px] font-semibold text-muted-foreground truncate">
                 Tiempo en foco
-              </Typography>
-              <TimerOutlinedIcon sx={{ fontSize: 16, color: 'primary.main', opacity: 0.9 }} />
-            </Stack>
-            <Typography
-              component="div"
-              sx={{
-                fontFamily: mono,
-                fontVariantNumeric: 'tabular-nums',
-                fontFeatureSettings: '"tnum" 1',
-                fontWeight: 750,
-                fontSize: { xs: '1.25rem', sm: '1.4rem' },
-                lineHeight: 1.15,
-                mb: 0.25,
-              }}
-              noWrap
-            >
+              </span>
+              <Timer className="h-3.5 w-3.5 text-primary shrink-0" />
+            </div>
+            <div className="font-mono tabular-nums font-bold text-xl leading-tight text-foreground">
               {focusTimeFormatted}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.6875rem' }} noWrap>
+            </div>
+            <span className="text-[11px] text-muted-foreground truncate block mt-0.5">
               {focusTimer.isRunning ? 'sesión activa' : 'acumulado hoy'}
-            </Typography>
-          </Box>
-        </Box>
+            </span>
+          </div>
+        </div>
       </Card>
 
-      {/* Captura Rápida de Tareas */}
-      <QuickAdd
-        defaultProjectId={selectedProject !== 'all' ? selectedProject : null}
-        defaultDueAt={new Date().toISOString()}
-      />
+      {/* Nivel 1: Espacio Principal — Ejecución Prioritaria (~65%) + Notas (~35%) */}
+      <div className="grid gap-4 lg:gap-5 grid-cols-1 lg:grid-cols-[minmax(0,1.65fr)_minmax(320px,1fr)] xl:grid-cols-[minmax(0,1.85fr)_minmax(350px,1fr)] 2xl:grid-cols-[minmax(0,2fr)_minmax(380px,1fr)] w-full min-w-0 items-start">
+        {/* Columna Izquierda: Ejecución prioritaria */}
+        <div className="flex flex-col gap-4 lg:gap-5 w-full min-w-0">
+          <QuickAdd
+            defaultProjectId={selectedProject !== 'all' ? selectedProject : null}
+            defaultDueAt={startOfDay(new Date()).toISOString()}
+          />
 
-      {/* Área Principal Bento Balanceada */}
-      <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { xs: '1fr', md: '1.5fr 1fr', lg: '1.6fr 1fr' } }}>
-        {/* Columna Izquierda: Foco de Hoy y Próximos 7 días */}
-        <Stack spacing={2.5}>
           {/* Tu Foco de Hoy */}
-          <Card sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: `${COMPONENT.radiusCard}px` }}>
-            <SectionTitle
-              action={
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{
-                    fontFamily: mono,
-                    fontVariantNumeric: 'tabular-nums',
-                    fontFeatureSettings: '"tnum" 1',
-                    fontWeight: 600,
-                  }}
-                >
-                  {focus.length} {focus.length === 1 ? 'tarea' : 'tareas'}
-                </Typography>
-              }
-            >
-              Tu foco de hoy
-            </SectionTitle>
+          <Card className="p-4 sm:p-5 lg:p-6 shadow-none">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold tracking-tight text-foreground">
+                Tu foco de hoy
+              </h3>
+              <span className="font-mono font-semibold text-xs text-muted-foreground tabular-nums">
+                {focus.length} {focus.length === 1 ? 'tarea' : 'tareas'}
+              </span>
+            </div>
 
             {focus.length === 0 ? (
-              <EmptyState
-                icon={<CheckCircleIcon fontSize="inherit" />}
-                title="Nada urgente para hoy"
-                description="No tienes tareas vencidas ni con fecha de hoy. Buen momento para adelantar el backlog."
-                action={
-                  <Button component={RouterLink} to="/tablero" variant="outlined" size="small">
-                    Ver el tablero
-                  </Button>
-                }
-              />
+              <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
+                <div className="flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 border border-primary/20 text-primary mb-3">
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <h4 className="font-semibold text-base tracking-tight text-foreground mb-1">
+                  Nada urgente para hoy
+                </h4>
+                <p className="text-sm text-muted-foreground max-w-sm mb-4">
+                  No tienes tareas vencidas ni con fecha de hoy. Buen momento para adelantar el backlog.
+                </p>
+                <Button asChild variant="outline" size="sm">
+                  <RouterLink to="/tablero">Ver el tablero</RouterLink>
+                </Button>
+              </div>
             ) : (
-              <Stack spacing={0.5}>
+              <div className="flex flex-col gap-2 w-full min-w-0">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {focus.map((t) => (
                     <motion.div
                       key={t.id}
+                      className="w-full min-w-0"
                       layout="position"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -733,46 +420,42 @@ export function Today() {
                     </motion.div>
                   ))}
                 </AnimatePresence>
-              </Stack>
+              </div>
             )}
           </Card>
 
           {/* Próximos 7 días */}
-          <Card sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: `${COMPONENT.radiusCard}px` }}>
-            <SectionTitle
-              action={
-                upcoming.length > 0 ? (
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{
-                      fontFamily: mono,
-                      fontVariantNumeric: 'tabular-nums',
-                      fontFeatureSettings: '"tnum" 1',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {upcoming.length} {upcoming.length === 1 ? 'tarea' : 'tareas'}
-                  </Typography>
-                ) : null
-              }
-            >
-              Próximos 7 días
-            </SectionTitle>
+          <Card className="p-4 sm:p-5 lg:p-6 shadow-none">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold tracking-tight text-foreground">
+                Próximos 7 días
+              </h3>
+              {upcoming.length > 0 && (
+                <span className="font-mono font-semibold text-xs text-muted-foreground tabular-nums">
+                  {upcoming.length} {upcoming.length === 1 ? 'tarea' : 'tareas'}
+                </span>
+              )}
+            </div>
 
             {upcoming.length === 0 ? (
-              <EmptyState
-                compact
-                icon={<CalendarTodayOutlinedIcon fontSize="inherit" />}
-                title="Sin vencimientos en los próximos 7 días"
-                description="No tienes entregas programadas para esta semana. Planifica desde el tablero."
-              />
+              <div className="flex flex-col items-center justify-center py-6 px-4 text-center">
+                <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 border border-primary/20 text-primary mb-2.5">
+                  <Calendar className="h-5 w-5" />
+                </div>
+                <h4 className="font-semibold text-sm tracking-tight text-foreground mb-1">
+                  Sin vencimientos en los próximos 7 días
+                </h4>
+                <p className="text-xs text-muted-foreground max-w-xs">
+                  No tienes entregas programadas para esta semana. Planifica desde el tablero.
+                </p>
+              </div>
             ) : (
-              <Stack spacing={0.5}>
+              <div className="flex flex-col gap-2 w-full min-w-0">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {upcoming.map((t) => (
                     <motion.div
                       key={t.id}
+                      className="w-full min-w-0"
                       layout="position"
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -783,36 +466,37 @@ export function Today() {
                     </motion.div>
                   ))}
                 </AnimatePresence>
-              </Stack>
+              </div>
             )}
           </Card>
-        </Stack>
+        </div>
 
-        {/* Columna Derecha: Accesos Fijados (Enlaces), Actividad y Hechas Hoy */}
-        <Stack spacing={2.5}>
+        {/* Columna Derecha: Notas y Accesos Fijados */}
+        <div className="flex flex-col gap-4 lg:gap-5 w-full min-w-0">
+          <TodayNotesPanel selectedProject={selectedProject} />
+
           {/* Accesos Fijados (Herramientas y Enlaces) */}
-          <Card sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: `${COMPONENT.radiusCard}px` }}>
-            <SectionTitle
-              action={
-                <Button component={RouterLink} to="/enlaces" size="small" sx={{ textTransform: 'none' }}>
-                  Gestionar
-                </Button>
-              }
-            >
-              Accesos fijados
-            </SectionTitle>
+          <Card className="p-4 sm:p-5 shadow-none min-w-0">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold tracking-tight text-foreground">
+                Accesos fijados
+              </h3>
+              <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                <RouterLink to="/enlaces">Gestionar</RouterLink>
+              </Button>
+            </div>
 
             {pinned.length === 0 ? (
-              <Typography variant="body2" color="text.secondary" sx={{ py: 1.5 }}>
+              <p className="text-sm text-muted-foreground py-2">
                 Fija tus herramientas y accesos frecuentes en la pestaña Enlaces para tenerlos aquí a mano.
-              </Typography>
+              </p>
             ) : (
-              <Stack spacing={1}>
+              <div className="flex flex-col gap-2">
                 {pinned.map((r) => {
                   const badge = getPlatformBadge(r.url)
-                  const rawBadgeColor = badge ? badge.color : theme.palette.primary.main
+                  const rawBadgeColor = badge ? badge.color : (isDark ? '#38BDF8' : '#2563EB')
                   const badgeColor =
-                    theme.palette.mode === 'light' && rawBadgeColor.toLowerCase() === '#d97706'
+                    !isDark && rawBadgeColor.toLowerCase() === '#d97706'
                       ? '#B45309'
                       : rawBadgeColor
                   return (
@@ -821,109 +505,118 @@ export function Today() {
                       whileHover={{ y: -2, transition: { duration: 0.15 } }}
                       whileTap={{ scale: 0.99 }}
                     >
-                      <Box
-                        component="a"
-                        href={r.url || undefined}
+                      <a
+                        href={sanitizeHttpUrl(r.url) || undefined}
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={`${r.title} (${badge ? badge.name : RESOURCE_LABEL[r.kind]}) - abre en nueva pestaña`}
                         onClick={() => updateResource(r.id, { lastOpenedAt: new Date().toISOString() })}
-                        sx={{
-                          p: 1.25,
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 1.25,
-                          textDecoration: 'none',
-                          color: 'inherit',
-                          borderRadius: `${COMPONENT.radiusButton}px`,
-                          border: '1px solid',
-                          borderColor: (t) =>
-                            t.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
-                          bgcolor: (t) =>
-                            t.palette.mode === 'dark'
-                              ? alpha(t.palette.common.white, 0.02)
-                              : alpha(t.palette.common.black, 0.015),
-                          transition: 'border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease',
-                          '&:hover': {
-                            borderColor: badgeColor,
-                            bgcolor: (t) =>
-                              t.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.04)' : alpha(badgeColor, 0.04),
-                            boxShadow: (t) =>
-                              t.palette.mode === 'dark'
-                                ? '0 4px 12px rgba(0, 0, 0, 0.5)'
-                                : '0 4px 12px rgba(15, 23, 42, 0.06)',
-                          },
-                          '&:focus-visible': {
-                            outline: `2px solid ${badgeColor}`,
-                            outlineOffset: 2,
-                          },
-                        }}
+                        className="flex items-center gap-3 p-2.5 rounded-lg border border-border/60 bg-muted/25 hover:bg-muted/50 transition-all hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary text-foreground"
                       >
-                        {/* Icono de plataforma o tipo */}
-                        <Box
-                          sx={{
-                            width: 32,
-                            height: 32,
-                            borderRadius: `${COMPONENT.radiusChip}px`,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                            bgcolor: alpha(badgeColor, 0.12),
+                        <div
+                          className="flex items-center justify-center w-8 h-8 rounded-lg shrink-0 text-xs font-bold font-mono"
+                          style={{
+                            backgroundColor: `${badgeColor}15`,
                             color: badgeColor,
-                            border: '1px solid',
-                            borderColor: alpha(badgeColor, 0.25),
                           }}
                         >
                           {badge ? (
-                            <Typography
-                              sx={{
-                                fontSize: '0.6875rem',
-                                fontWeight: 700,
-                                fontFamily: mono,
-                                letterSpacing: '-0.02em',
-                              }}
-                            >
+                            <span className="font-mono text-[10px] font-bold tracking-tight">
                               {badge.name.slice(0, 3).toUpperCase()}
-                            </Typography>
+                            </span>
                           ) : (
                             KIND_ICON[r.kind]
                           )}
-                        </Box>
+                        </div>
 
-                        <Box sx={{ minWidth: 0, flex: 1 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold truncate text-foreground">
                             {r.title}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+                          </div>
+                          <div className="text-xs text-muted-foreground truncate">
                             {badge ? badge.name : RESOURCE_LABEL[r.kind]}
                             {r.workspace ? ` · ${r.workspace}` : ''}
-                          </Typography>
-                        </Box>
+                          </div>
+                        </div>
 
-                        <OpenInNewIcon fontSize="small" sx={{ color: 'text.secondary', fontSize: 16 }} />
-                      </Box>
+                        <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0" />
+                      </a>
                     </motion.div>
                   )
                 })}
-              </Stack>
+              </div>
             )}
           </Card>
+        </div>
+      </div>
 
-          {/* Actividad y Velocidad (Últimas 2 semanas) */}
-          <Card sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: `${COMPONENT.radiusCard}px` }}>
-            <SectionTitle
-              action={
-                <Button component={RouterLink} to="/metricas" size="small" sx={{ textTransform: 'none' }}>
-                  Ver métricas
-                </Button>
-              }
-            >
+      {/* Nivel 2: Banda Secundaria de Completadas y Velocidad */}
+      <div className="grid gap-4 lg:gap-5 grid-cols-1 md:grid-cols-2 w-full min-w-0 items-start">
+        {/* Hechas Hoy */}
+        <Card className="p-4 sm:p-5 shadow-none min-w-0">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-semibold tracking-tight text-foreground">
+              Hechas hoy
+            </h3>
+            {doneToday.length > 0 && (
+              <Badge
+                variant="outline"
+                className="h-5 px-2 font-mono text-[11px] font-semibold tabular-nums border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              >
+                {doneToday.length} completada{doneToday.length === 1 ? '' : 's'}
+              </Badge>
+            )}
+          </div>
+
+          {doneToday.length === 0 ? (
+            <div className="flex items-center gap-3 py-2 px-1">
+              <div className="flex items-center justify-center w-9 h-9 rounded-full bg-emerald-500/10 text-emerald-500 shrink-0">
+                <CheckCircle2 className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-sm font-semibold text-foreground">
+                  Sin tareas completadas aún hoy
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Las tareas que completes hoy aparecerán aquí para celebrar tu avance.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1.5 w-full min-w-0">
+              <AnimatePresence mode="popLayout" initial={false}>
+                {doneToday.map((t) => (
+                  <motion.div
+                    key={t.id}
+                    className="w-full min-w-0"
+                    layout="position"
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, x: -20, transition: { duration: 0.18 } }}
+                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] as const }}
+                  >
+                    <TaskRow task={t} onOpen={openTask} dense showStatus={false} />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          )}
+        </Card>
+
+        {/* Actividad y Velocidad (Últimas 2 semanas) */}
+        <Card className="p-4 sm:p-5 shadow-none min-w-0">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-semibold tracking-tight text-foreground">
               Últimas 2 semanas
-            </SectionTitle>
+            </h3>
+            <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
+              <RouterLink to="/metricas">Ver métricas</RouterLink>
+            </Button>
+          </div>
 
+          <div className="w-full min-w-0 overflow-hidden">
             <Suspense
-              fallback={<Skeleton variant="rounded" height={CHART_HEIGHT} sx={{ borderRadius: `${COMPONENT.radiusChip}px` }} />}
+              fallback={<div className="h-[150px] w-full rounded-md bg-muted/40 animate-pulse" />}
             >
               <BarChart
                 height={CHART_HEIGHT}
@@ -931,151 +624,55 @@ export function Today() {
                   {
                     data: series.map((p) => p.completed),
                     label: 'Completadas',
-                    color: theme.palette.primary.main,
+                    color: isDark ? '#38BDF8' : '#2563EB',
                   },
                 ]}
                 xAxis={[
                   {
                     data: series.map((p) => fmt(p.date, 'd')),
                     scaleType: 'band',
-                    tickLabelStyle: { fontSize: 10, fontFamily: mono },
+                    tickLabelStyle: { fontSize: 10, fontFamily: 'monospace' },
                   },
                 ]}
-                yAxis={[{ tickMinStep: 1, tickLabelStyle: { fontSize: 10, fontFamily: mono } }]}
+                yAxis={[{ tickMinStep: 1, tickLabelStyle: { fontSize: 10, fontFamily: 'monospace' } }]}
                 margin={{ left: 0, right: 8, top: 8, bottom: 0 }}
-                borderRadius={COMPONENT.radiusChip}
+                borderRadius={6}
                 hideLegend
                 grid={{ horizontal: true }}
               />
             </Suspense>
+          </div>
 
-            <Divider sx={{ my: 1.5 }} />
+          <Separator className="my-3 opacity-60" />
 
-            <Stack direction="row" spacing={2.5} justifyContent="space-around">
-              <Box sx={{ textAlign: 'center' }}>
-                <Typography variant="overline" color="text.secondary" display="block" sx={{ fontSize: '0.6875rem' }}>
-                  Cerradas 7d
-                </Typography>
-                <Typography
-                  variant="h3"
-                  sx={{
-                    fontFamily: mono,
-                    fontVariantNumeric: 'tabular-nums',
-                    fontFeatureSettings: '"tnum" 1',
-                    fontWeight: 700,
-                  }}
-                >
-                  {kpis.doneWeek}
-                </Typography>
-              </Box>
-              <Box sx={{ textAlign: 'center' }}>
-                <Typography variant="overline" color="text.secondary" display="block" sx={{ fontSize: '0.6875rem' }}>
-                  Ciclo medio
-                </Typography>
-                <Typography
-                  variant="h3"
-                  sx={{
-                    fontFamily: mono,
-                    fontVariantNumeric: 'tabular-nums',
-                    fontFeatureSettings: '"tnum" 1',
-                    fontWeight: 700,
-                  }}
-                >
-                  {kpis.avgCycleDays === null ? '—' : `${kpis.avgCycleDays}d`}
-                </Typography>
-              </Box>
-              <Box sx={{ textAlign: 'center' }}>
-                <Typography variant="overline" color="text.secondary" display="block" sx={{ fontSize: '0.6875rem' }}>
-                  Abiertas
-                </Typography>
-                <Typography
-                  variant="h3"
-                  sx={{
-                    fontFamily: mono,
-                    fontVariantNumeric: 'tabular-nums',
-                    fontFeatureSettings: '"tnum" 1',
-                    fontWeight: 700,
-                  }}
-                >
-                  {kpis.openTasks}
-                </Typography>
-              </Box>
-            </Stack>
-          </Card>
-
-          {/* Hechas Hoy */}
-          <Card sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: `${COMPONENT.radiusCard}px` }}>
-            <SectionTitle
-              action={
-                doneToday.length > 0 ? (
-                  <Chip
-                    size="small"
-                    label={`${doneToday.length} completada${doneToday.length === 1 ? '' : 's'}`}
-                    color="success"
-                    variant="outlined"
-                    sx={{
-                      height: 20,
-                      fontSize: '0.6875rem',
-                      fontWeight: 600,
-                      fontFamily: mono,
-                      fontVariantNumeric: 'tabular-nums',
-                      fontFeatureSettings: '"tnum" 1',
-                      borderRadius: `${COMPONENT.radiusChip}px`,
-                    }}
-                  />
-                ) : null
-              }
-            >
-              Hechas hoy
-            </SectionTitle>
-
-            {doneToday.length === 0 ? (
-              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ py: 1, px: 0.5 }}>
-                <Box
-                  sx={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: '50%',
-                    bgcolor: (t) => alpha(t.palette.success.main, 0.1),
-                    color: 'success.main',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <TaskAltIcon fontSize="small" />
-                </Box>
-                <Box>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    Sin tareas completadas aún hoy
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Las tareas que completes hoy aparecerán aquí para celebrar tu avance.
-                  </Typography>
-                </Box>
-              </Stack>
-            ) : (
-              <Stack spacing={0.5}>
-                <AnimatePresence mode="popLayout" initial={false}>
-                  {doneToday.map((t) => (
-                    <motion.div
-                      key={t.id}
-                      layout="position"
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, x: -20, transition: { duration: 0.18 } }}
-                      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] as const }}
-                    >
-                      <TaskRow task={t} onOpen={openTask} dense showStatus={false} />
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              </Stack>
-            )}
-          </Card>
-        </Stack>
-      </Box>
-    </Stack>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="min-w-0">
+              <span className="block text-[11px] font-medium text-muted-foreground truncate">
+                Cerradas 7d
+              </span>
+              <span className="font-mono font-bold text-xl tabular-nums text-foreground">
+                {kpis.doneWeek}
+              </span>
+            </div>
+            <div className="min-w-0">
+              <span className="block text-[11px] font-medium text-muted-foreground truncate">
+                Ciclo medio
+              </span>
+              <span className="font-mono font-bold text-xl tabular-nums text-foreground">
+                {kpis.avgCycleDays === null ? '—' : `${kpis.avgCycleDays}d`}
+              </span>
+            </div>
+            <div className="min-w-0">
+              <span className="block text-[11px] font-medium text-muted-foreground truncate">
+                Abiertas
+              </span>
+              <span className="font-mono font-bold text-xl tabular-nums text-foreground">
+                {kpis.openTasks}
+              </span>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
   )
 }

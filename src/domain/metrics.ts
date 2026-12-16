@@ -265,7 +265,7 @@ export function exportMetricsReport(params: {
   lines.push(`REPORTE DE METRICAS Y RENDIMIENTO`)
   lines.push(`Fecha de exportacion,${dateStr}`)
   lines.push(`Periodo analizado,${rangeDays} dias`)
-  lines.push(`Proyecto,${projectName}`)
+  lines.push(`Proyecto,${csvEscape(projectName)}`)
   lines.push(``)
   lines.push(`RESUMEN EJECUTIVO (KPIs)`)
   lines.push(`Tareas completadas,${totalDone}`)
